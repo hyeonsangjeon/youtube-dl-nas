@@ -37,15 +37,19 @@ existing volumes; mobile sharing and existing tokens continue to work.
 | Review the newest changes | [Latest release](https://github.com/hyeonsangjeon/youtube-dl-nas/releases/latest) |
 | Report a reproducible problem | [Issue form](https://github.com/hyeonsangjeon/youtube-dl-nas/issues/new/choose) |
 
-> **Need automatic full-channel backups instead?** `youtube-dl-nas` remains the
-> small URL download queue. For scheduled channel backups, existing
-> `archive.txt` and NAS-folder import, missing-only downloads, and disk-first
-> recovery, see [Channel Vault NAS](https://github.com/hyeonsangjeon/channel-vault-nas).
+> **Need scheduled full-channel backups too?** `youtube-dl-nas` and
+> [Channel Vault NAS](https://github.com/hyeonsangjeon/channel-vault-nas) are
+> complementary sibling tools from the same author that pair cleanly on one NAS:
+> keep `youtube-dl-nas` for one-off URLs, mobile sharing, and topic collections,
+> and use Channel Vault NAS for long-lived channel vaults.
 
-| Choose | Best fit |
-| --- | --- |
-| **youtube-dl-nas** | Paste individual video/playlist URLs into a compact authenticated queue |
-| **[Channel Vault NAS](https://github.com/hyeonsangjeon/channel-vault-nas)** | Register channels once and keep only missing/new videos backed up automatically |
+| Dimension | **youtube-dl-nas** | **[Channel Vault NAS](https://github.com/hyeonsangjeon/channel-vault-nas)** |
+| --- | --- | --- |
+| **Primary workflow** | Single-URL & playlist download queue | Scheduled full-channel incremental archival |
+| **Capture & sharing** | Android PWA/HTTP Shortcut, iOS Smart Share v2, bookmarklet | Register channels once; bounded automatic backup schedules |
+| **State & recovery** | File-backed JSON state + mounted `/downfolder` scan (no DB) | Disk-first NAS folders + `archive.txt` reuse + rebuildable SQLite index |
+| **Source tracking** | Duplicate checks & download history | **Preservation Watch** for source-absent videos + CSV/NDJSON manifest |
+| **Subtitle search & MCP** | Built-in mounted subtitle phrase search + built-in HTTP MCP collections | [Opt-in local Whisper/MLX SQLite FTS5 + read-only stdio MCP add-on](https://hyeonsangjeon.github.io/channel-vault-nas/usage/transcript-mcp/) |
 
 ## Highlights
 
