@@ -12,6 +12,8 @@ logs/
 .idea
 __pycache__/
 .venv/
+docs/_includes/harbor/
+docs/assets/harbor/
 .runtime/
 .devcontainer/
 # IntelliJ IDEA

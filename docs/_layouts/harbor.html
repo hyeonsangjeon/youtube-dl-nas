@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% seo %}
+  {% assign art = '/assets/harbor' | relative_url %}
+  <link rel="icon" href="{{ art }}/icon-192.png">
+  <link rel="stylesheet" href="{{ art }}/css/harbor-base.css">
+  <link rel="stylesheet" href="{{ art }}/css/delivery.css">
+  <link rel="stylesheet" href="{{ '/assets/guides.css' | relative_url }}">
+  <script defer src="{{ '/assets/guides.js' | relative_url }}"></script>
+</head>
+<body id="top">
+  {% assign home = '/' | relative_url %}
+  {% assign install = '/operations/' | relative_url %}
+  <a href="#content" class="skip">Skip to content</a>
+  <header>
+    <nav class="wrap" aria-label="Main">
+      <a class="brand" href="{{ home }}">
+        <img src="{{ art }}/icon-192.png" width="38" height="38" alt="">
+        youtube-dl NAS
+      </a>
+      <a href="{{ home }}"{% unless page.install %} aria-current="page"{% endunless %}>Guides</a>
+      <a href="{{ install }}"{% if page.install %} aria-current="page"{% endif %}>Installation</a>
+      <a class="github" href="https://github.com/hyeonsangjeon/youtube-dl-nas">GitHub <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
+  <main class="wrap">
+    <div class="welcome">
+      <img class="banner" src="{{ page.image.path | relative_url }}" alt="{{ page.image.alt | escape }}"
+           width="{{ page.image.width }}" height="{{ page.image.height }}" fetchpriority="high">
+      <div class="intro">
+        {% if page.install %}
+        <a class="kicker" href="{{ home }}"><span aria-hidden="true">←</span> All guides</a>
+        <h1 id="install-upgrade-and-troubleshoot">Installation</h1>
+        <p>Install youtube-dl NAS with Docker Compose and keep your files safe through updates.</p>
+        <div class="actions">
+          <a class="primary" href="#install-with-docker-compose">Start setup <span aria-hidden="true">↓</span></a>
+          <a href="#troubleshooting-checklist">Troubleshooting</a>
+        </div>
+        {% else %}
+        <a class="kicker" href="https://github.com/hyeonsangjeon/youtube-dl-nas/releases/tag/{{ page.release }}">
+          <svg class="harbor-icon" aria-hidden="true"><use href="{{ art }}/images/icons.svg#spark"/></svg>
+          Release {{ page.release }}
+        </a>
+        <h1 id="youtube-dl-nas-guides">User guides</h1>
+        <p>Send a link from your phone or browser. Save the video, audio or subtitles on your NAS.</p>
+        <div class="actions">
+          <a class="primary" href="{{ install }}">Install with Docker <span aria-hidden="true">→</span></a>
+          <a href="{{ home }}mobile/#demo"><span class="play" aria-hidden="true">▶</span> Watch demo</a>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="waterfront">
+      <div class="delivery-route" aria-hidden="true">
+        {% include harbor/delivery-colors.tpl %}
+        <div class="delivery-position">{% include harbor/delivery-panda.tpl %}</div>
+      </div>
+      <button type="button" class="motion" hidden aria-label="Pause Popo" title="Pause Popo">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <path d="M3 2h4v12H3zm6 0h4v12H9z"/>
+          <path d="M4 1.5L15 8 4 14.5z"/>
+        </svg>
+      </button>
+    </div>
+
+    {% if page.install %}
+    <div class="manual">
+      <nav aria-label="On this page">
+        <strong>On this page</strong>
+        <a href="#install-with-docker-compose">Install with Docker</a>
+        <a href="#upgrade">Upgrade</a>
+        <a href="#troubleshooting-checklist">Troubleshooting</a>
+        <a href="#report-a-reproducible-problem">Report a problem</a>
+      </nav>
+      <article id="content">{{ content }}</article>
+    </div>
+    {% else %}
+    <section id="content" class="directory" aria-label="Guides">{{ content }}</section>
+    {% endif %}
+  </main>
+  <footer class="wrap">
+    {% if page.install %}
+    <a href="{{ home }}">← All guides</a>
+    {% else %}
+    <a href="{{ install }}">Installation</a>
+    {% endif %}
+    <a href="https://github.com/hyeonsangjeon/youtube-dl-nas">GitHub</a>
+    <a href="https://github.com/hyeonsangjeon/youtube-dl-nas/issues/new/choose">Report an issue</a>
+    <a href="#top">Back to top ↑</a>
+  </footer>
+</body>
+</html>

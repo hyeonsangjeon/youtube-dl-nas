@@ -7,6 +7,14 @@ on:
       - main
     paths:
       - "docs/**"
+      - "static/template/delivery-*.tpl"
+      - "static/css/delivery.css"
+      - "static/css/harbor-base.css"
+      - "static/images/delivery-*.svg"
+      - "static/images/icons.svg"
+      - "static/fonts/dm-sans-*"
+      - "static/fonts/fraunces-*"
+      - "static/pwa/icon-192.png"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -24,6 +32,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Share the dashboard's Popo artwork with the guides
+        run: bash docs/_prepare.sh
       - uses: actions/configure-pages@v5
       - uses: actions/jekyll-build-pages@v1
         with:

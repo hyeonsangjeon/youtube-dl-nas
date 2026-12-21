@@ -1,5 +1,6 @@
 ---
-layout: default
+layout: harbor
+install: true
 title: Install, Upgrade, and Troubleshoot
 image:
   path: /assets/popo-social-day.jpg
@@ -8,15 +9,10 @@ image:
   alt: Popo the red panda holds a yellow video parcel beside the youtube-dl NAS logo in a sunny harbor.
 ---
 
-# Install, Upgrade, and Troubleshoot
+## Install with Docker Compose
 
-This is the operational path for a normal Docker or NAS installation. It keeps
-downloads and application state outside the container so an image update does
-not discard either one.
-
-## Install With Docker Compose
-
-Docker Compose is the recommended deployment method.
+Start with the example configuration. Store your downloads and application
+data outside the container so they survive an upgrade.
 
 ```shell
 git clone https://github.com/hyeonsangjeon/youtube-dl-nas.git
