@@ -1,4 +1,19 @@
-# youtube-dl-nas
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="pic/popo-harbor-night.webp">
+  <img src="pic/popo-harbor.webp" width="100%" alt="Popo, the red panda courier, at the youtube-dl NAS harbor">
+</picture>
+
+<h1 align="center">youtube-dl-nas</h1>
+
+<p align="center">
+  <strong>Send a link from your phone or browser. Save the video, audio, or subtitles on your NAS.</strong>
+</p>
+<p align="center">
+  <a href="#quick-start"><strong>Install with Docker</strong></a> ·
+  <a href="https://hyeonsangjeon.github.io/youtube-dl-nas/mobile/#demo">Watch the mobile demo</a> ·
+  <a href="https://hyeonsangjeon.github.io/youtube-dl-nas/dashboard/">English</a> ·
+  <a href="https://hyeonsangjeon.github.io/youtube-dl-nas/dashboard/ko.html">한국어</a>
+</p>
 
 [![Mentioned in Awesome Selfhosted](https://awesome.re/mentioned-badge.svg)](https://awesome-selfhosted.net/tags/media-management.html)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square)](LICENSE)
@@ -8,21 +23,28 @@
 [![Docker Pulls](https://img.shields.io/docker/pulls/modenaf360/youtube-dl-nas?style=flat-square)](https://hub.docker.com/r/modenaf360/youtube-dl-nas/)
 [![Docker Stars](https://img.shields.io/docker/stars/modenaf360/youtube-dl-nas?style=flat-square)](https://hub.docker.com/r/modenaf360/youtube-dl-nas/)
 
-`youtube-dl-nas` is a small NAS-friendly download queue for videos, audio, and subtitles. It wraps `yt-dlp` with an authenticated web dashboard, real-time progress updates, download history, file actions, and a REST API for automation.
+Run a private `yt-dlp` queue in one Docker container. Start a download, close
+your browser, and come back to watch the file or search its subtitles. The
+queue, history, and files stay on your server.
 
-![youtube-dl-nas dashboard demo](pic/dashboard-demo.gif)
+**[26.1221 · December 21, 2026](CHANGELOG.md#261221---2026-12-21)** introduces
+Popo, four illustrated scenes, a night theme, and bottom navigation on phones.
+Keep your existing media and metadata mounts when upgrading.
 
-**From your phone. Saved on your NAS.** [Watch the 25-second Android sharing demo](https://hyeonsangjeon.github.io/youtube-dl-nas/mobile/#demo).
+<p align="center">
+  <img src="pic/popo-queue.gif" width="480" alt="Popo walks toward the lighthouse during a transfer and waves after the file is saved">
+</p>
 
-Docker Hub: <https://hub.docker.com/r/modenaf360/youtube-dl-nas/>
+## Screenshots
 
-Current release: `26.1105` (`2026-11-05`)
+<p align="center">
+  <a href="pic/harbor-desktop.webp"><img src="pic/harbor-desktop.webp" width="72%" alt="Daytime desktop dashboard with a download form and searchable media library"></a>
+  <a href="pic/harbor-mobile-night.webp"><img src="pic/harbor-mobile-night.webp" width="25%" alt="Nighttime mobile dashboard with thumb-friendly tabs"></a>
+</p>
 
-**This release:** a wider, quieter library with on-demand details, local subtitle
-search with playable timestamps, and read-only AI connections that can be limited
-to a collection. No LLM API key, database, or new container is required. Keep both
-existing volumes; mobile sharing and existing tokens continue to work.
-[Changelog](CHANGELOG.md#261105---2026-11-05)
+[Desktop at night](pic/harbor-desktop-night.webp) · [Mobile by day](pic/harbor-mobile.webp) · [Change the banner](https://hyeonsangjeon.github.io/youtube-dl-nas/dashboard/#change-the-banner)
+
+The screenshots and animation show the dashboard with sample files and simulated transfer events.
 
 ## Start Here
 
@@ -37,6 +59,19 @@ existing volumes; mobile sharing and existing tokens continue to work.
 | Review the newest changes | [Latest release](https://github.com/hyeonsangjeon/youtube-dl-nas/releases/latest) |
 | Report a reproducible problem | [Issue form](https://github.com/hyeonsangjeon/youtube-dl-nas/issues/new/choose) |
 
+## Highlights
+
+| What you want to do | How it works |
+| --- | --- |
+| [Send a link](#mobile-sharing) | Share from Android or iOS, paste a URL, use the [bookmarklet](#desktop-bookmarklet), or automate through the [REST API](#rest-api). |
+| [Choose what to save](#dashboard-workflow) | Pick video, audio, subtitles, or a compatible H.264/AAC MP4. Review playlist scope, check for duplicates, and undo a submission during preflight. |
+| Follow a download | See speed, time remaining, queue order, and disk space. Popo walks with the transfer and waves once per saved job. Pause the animation at any time. |
+| [Find a moment](#local-content-search) | Search local subtitles and jump to a matching timestamp. Preview existing files, browse by type, or compare a transcript with [Subtitle QA](#subtitle-qa). |
+| [Organize a collection](#collections-and-ai-connect) | Group links and files, preview a batch before committing it, or grant an AI client revocable read-only access to one collection. |
+| [Run it on a NAS](#docker-options) | Keep restart-safe JSON state on disk, continue compatible partial files, and opt into [notifications](#notifications). No separate database is required. |
+
+## Scheduled channel backups
+
 > **Need scheduled full-channel backups too?** `youtube-dl-nas` and
 > [Channel Vault NAS](https://github.com/hyeonsangjeon/channel-vault-nas) are
 > complementary sibling tools from the same author that pair cleanly on one NAS:
@@ -50,44 +85,6 @@ existing volumes; mobile sharing and existing tokens continue to work.
 | **State & recovery** | File-backed JSON state + mounted `/downfolder` scan (no DB) | Disk-first NAS folders + `archive.txt` reuse + rebuildable SQLite index |
 | **Source tracking** | Duplicate checks & download history | **Preservation Watch** for source-absent videos + CSV/NDJSON manifest |
 | **Subtitle search & MCP** | Built-in mounted subtitle phrase search + built-in HTTP MCP collections | [Opt-in local Whisper/MLX SQLite FTS5 + read-only stdio MCP add-on](https://hyeonsangjeon.github.io/channel-vault-nas/usage/transcript-mcp/) |
-
-## Highlights
-
-- Queue video, audio, or subtitle downloads from a browser.
-- Connect an AI client to research, preview, and approve topic collections on the same NAS address, with paginated library lookup and no embedded LLM service.
-- Search saved subtitle text locally, jump to matching playback times, or give an AI client revocable read-only access to selected collections.
-- Choose an explicit Compatible MP4 profile when a client requires H.264 video and AAC audio; existing Best and resolution profiles keep their current behavior.
-- Keep the last successfully queued dashboard profile ready on each device without auto-submitting the next URL.
-- Use the login, terms, and dashboard flows in English, Korean, Simplified Chinese, or Polish, with browser-language detection and a saved language preference.
-- Keep the lightweight queue safe across container restarts with JSON state, partial-download continuation, duplicate guards, and removable waiting jobs.
-- Submit once and let Smart Preflight inspect metadata and existing NAS files during a three-second undo window before transfer starts.
-- Share a URL from an installed Android PWA, configurable Android HTTP Shortcut, or signed Smart Share v2 iOS Shortcut without a relay service.
-- Send the current desktop page to the composer with a credential-free bookmarklet.
-- Get a Discord, Slack, ntfy, Telegram, or JSON webhook message when downloads finish or fail.
-- Guard playlist and channel URLs with explicit Current video, First 10, or All items scope before they reach the queue.
-- Optionally save a JPG thumbnail beside each downloaded video or audio file.
-- Track current activity with ordered queued jobs, progress, transfer speed, ETA, title, channel, and thumbnail.
-- See free download-volume capacity, stop an active job without deleting compatible partial data, and get a concrete recovery action when a download fails.
-- Review download history and mounted folder files in compact list or thumbnail grid views with search, filters, newest-first sorting, and 20-item numbered pages, then open Library Overview for stored totals, recent activity, media mix, and recorded failures.
-- Surface pre-existing files in `/downfolder` even when they do not have saved download metadata.
-- Preview saved video and audio in the dashboard, retry failed items, download files, delete history rows, or delete physical files.
-- Compare SRT, VTT, ASS, and SSA files with a verified transcript using `nlptutti` character/word error metrics and keyword preservation checks.
-- Persist the queue, history, terms acceptance, and the signed-session secret under `./metadata`.
-- Automate downloads through a simple REST API.
-- Keep `yt-dlp` current at startup and every hour by default without stopping the app when an update check fails.
-- Install or upgrade `nlptutti` when each new container starts so Subtitle QA uses the current package release.
-- Include Deno and the matching `yt-dlp-ejs` components required for current YouTube JavaScript challenges.
-- Run cleanly on NAS or home-server Docker setups.
-
-## Screenshots
-
-Release 26.1105 layout, using synthetic demo media. The GIF above was recorded on
-26.1012 and demonstrates the unchanged naming and recovery workflow.
-
-<p>
-  <img src="pic/library-desktop-26.1105.png" alt="Full-width library with compact download form" width="72%">
-  <img src="pic/library-mobile-26.1105.png" alt="Mobile library with compact cards and visible search" width="23%">
-</p>
 
 ## Languages
 

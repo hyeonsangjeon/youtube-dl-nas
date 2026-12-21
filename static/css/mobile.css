@@ -1,0 +1,219 @@
+/* Keep controls clear of a home indicator, camera cutout and standalone status bar. */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-side: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+}
+.access-page {
+  --page-gap: clamp(18px, 4vw, 56px);
+  padding: max(var(--page-gap), var(--safe-top)) max(var(--page-gap), var(--safe-side))
+    max(var(--page-gap), var(--safe-bottom));
+}
+.dashboard-page .site-wrapper-inner {
+  transition: none;
+  padding: var(--safe-top) max(var(--gutter), var(--safe-side))
+    calc(24px + var(--safe-bottom) + var(--tab-height, 0px));
+}
+.dashboard-page .detail-drawer {
+  overscroll-behavior: contain;
+  top: max(16px, var(--safe-top));
+  bottom: max(16px, var(--safe-bottom));
+  right: max(16px, var(--safe-side));
+  max-width: calc(100% - max(32px, 2 * var(--safe-side)));
+}
+@media (max-width: 980px) {
+  .dashboard-page .table-modern { min-width: 100%; }
+  .dashboard-page .table-modern .action-group { flex-wrap: wrap; }
+}
+
+/* The three ordinary links keep browser back, reload and deep links intact. */
+@media (max-width: 768px), (pointer: coarse) and (max-width: 980px) {
+  :root { --tab-height: 62px; }
+  html:has(.dashboard-page) {
+    scroll-padding: calc(var(--safe-top) + 12px) 0 calc(var(--tab-height) + var(--safe-bottom) + 12px);
+  }
+  html:has(dialog[open]) { overflow: hidden; }
+  .dashboard-page { --control: 44px; }
+  .dashboard-page .app-header { padding: 8px 0; margin-bottom: 2px; min-height: 60px; border: 0; }
+  .dashboard-page .workspace-nav {
+    position: fixed;
+    z-index: 100;
+    inset: auto 0 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+    gap: 0;
+    margin: 0;
+    padding: 0 var(--safe-side) var(--safe-bottom);
+    background: var(--surface);
+    background: color-mix(in srgb, var(--surface) 94%, transparent);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+    box-shadow: 0 -1px var(--line), 0 -5px 18px rgb(6 41 50 / 4%);
+  }
+  .dashboard-page .workspace-nav a {
+    min-height: var(--tab-height);
+    padding: 5px 2px;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 12px;
+    line-height: 1.35;
+    font-weight: 600;
+    color: var(--muted);
+    outline-offset: -3px;
+  }
+  .dashboard-page .workspace-nav a::after { display: none; }
+  .dashboard-page .workspace-nav a .harbor-icon {
+    display: block;
+    width: 58px;
+    height: 30px;
+    padding: 4px 0;
+    border-radius: 16px;
+  }
+  .dashboard-page .workspace-nav a[aria-current] { color: var(--teal); font-weight: 800; }
+  .dashboard-page .workspace-nav a:is([aria-current], :active) .harbor-icon { background: var(--workspace-tint); }
+
+  /* Keep taps generous and form text large enough to avoid focus zoom on iOS. */
+  .app-meta select, .dashboard-page .composer-heading .mode-tab, .dashboard-page .composer-options summary,
+  .dashboard-page .harbor-banner .submit-btn, .dashboard-page .harbor-banner .admin-control,
+  .dashboard-page :is(.form-control, .btn, .workspace-button, .history-type-option, .history-page-nav),
+  .dashboard-page .detail-technical summary, .dashboard-page .workspace-disclosure summary,
+  .dashboard-page .banner-photo-dialog button, .banner-photo-crop input, .dashboard-page .confirm-buttons button,
+  .detail-action-group .action-btn, .download-history .history-empty-card :is(a, button) { min-height: 44px; }
+  .dashboard-page .form-control, .dashboard-page select, .dashboard-page .history-controls #history-search-scope,
+  .dashboard-page .composer-options-grid .admin-control, .dashboard-page .workspace-main .form-control { font-size: 16px; }
+  .dashboard-page :is(input, select, textarea) { scroll-margin-block: 12px; }
+  .dashboard-page .app-meta :is(.locale-form, .theme-picker, .logout-btn),
+  .dashboard-page .history-actions :is(.history-tool, .history-insights-toggle),
+  .dashboard-page .history-actions .history-view-btn, .history-card-actions .action-btn, .history-grid-actions .action-btn,
+  .dashboard-page :is(.detail-close, .queue-remove, .activity-stop, .banner-photo-close, .history-page-btn),
+  .dashboard-page :is(.preflight-receipt-action, .delivery-receipt .close),
+  .dashboard-page :is(.related-files .action-btn, .action-dialog-close, .transcript-close),
+  .dashboard-page :is(.media-preview-close, .subtitle-qa-close, .history-row .action-btn) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .dashboard-page .app-meta .theme-picker, .activity-stop, .detail-action-group .action-more { flex-basis: 44px; }
+  .dashboard-page .history-actions .history-view-switch { padding: 0; overflow: hidden; }
+  .workspace-main .history-view-switch { height: auto; }
+  .dashboard-page .col-actions { width: 158px; }
+  .dashboard-page .col-title { width: 26%; }
+  .dashboard-page .history-actions .history-view-btn { outline-offset: -3px; }
+  .dashboard-page .history-search-group .history-search-button { width: 44px; }
+  .dashboard-page .history-search-group .history-search { text-overflow: ellipsis; }
+  .dashboard-page .history-header { flex-wrap: wrap; }
+  .dashboard-page .history-filter-panel #reset-history-filters { min-height: 44px; }
+  .activity-panel .queue-item { grid-template-columns: 26px minmax(0, 1fr) auto 44px; }
+  .activity-heading #delivery-motion:not([hidden]) { min-height: 44px; border-radius: 22px; }
+  .dashboard-page .mastfoot .inner { gap: 0 16px; }
+  .dashboard-page .mastfoot .inner a { display: inline-flex; align-items: center; min-height: 44px; }
+  .dashboard-page .mastfoot { padding-block: 10px 0; }
+  .dashboard-page .history-card-main p { overflow-wrap: anywhere; }
+  .dashboard-page .history-card h3:lang(ko) { word-break: keep-all; }
+  .dashboard-page .history-grid-body h3 { min-height: 0; }
+  .dashboard-page .history-grid-footer { flex-direction: row; align-items: center; }
+  .dashboard-page .history-grid-actions { width: auto; margin-left: auto; }
+  .dashboard-page :is(.history-card-actions, .history-grid-actions) .action-group { flex-wrap: wrap; justify-content: end; }
+
+  .harbor-banner .banner-tools { right: var(--inset); bottom: 10px; }
+  .harbor-banner .banner-photo-trigger { width: 44px; height: 44px; }
+  .harbor-banner .banner-scene-switch { height: 46px; padding: 0; gap: 0; border-radius: 23px; }
+  .harbor-banner .banner-scene-switch button {
+    --step-size: clamp(36px, 11vw, 44px);
+    width: var(--step-size);
+    height: 44px;
+    padding: 5px calc((var(--step-size) - 34px) / 2);
+    background-clip: content-box;
+    font-size: 15px;
+  }
+  .dashboard-page .media-preview-dialog, .dashboard-page .subtitle-qa-content {
+    max-width: calc(100vw - max(24px, 2 * var(--safe-side)));
+    max-height: calc(100dvh - 24px - var(--safe-bottom) - var(--safe-top));
+    overscroll-behavior: contain;
+  }
+  .dashboard-page .media-preview-header { align-items: center; padding: 10px 12px; }
+  .dashboard-page .media-preview-header h2 { margin: 0; }
+  .dashboard-page .media-preview-close { font-size: 22px; }
+  .dashboard-page .media-preview-player { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-page .media-preview-player:has(video) { min-height: 0; padding: 0; }
+  .dashboard-page .media-preview-player video { max-height: calc(100dvh - 112px - var(--safe-bottom) - var(--safe-top)); }
+  .dashboard-page .subtitle-qa-content { border-radius: 16px; }
+  .dashboard-page :is(.subtitle-qa-content, .download-action-dialog) .btn-primary {
+    background: var(--teal);
+    color: var(--on-accent, #fff);
+  }
+  .dashboard-page :is(.transcript-dialog, .action-dialog-heading) :is(h2, h3):lang(ko) { word-break: keep-all; }
+
+  @media (max-height: 480px) and (orientation: landscape) {
+    :root { --tab-height: 48px; }
+    .dashboard-page .workspace-nav a { flex-direction: row; gap: 6px; }
+    .dashboard-page .workspace-nav a .harbor-icon { width: 34px; }
+    .dashboard-page .download-form { --space: 12px; }
+  }
+}
+
+/* Keep the form off the courier on narrow tablets. */
+@media (min-width: 701px) and (max-width: 767px) {
+  .dashboard-page .harbor-banner .composer-grid,
+  .dashboard-page .harbor-banner .composer-grid:has(.subtitle-field:not([hidden])) {
+    width: 60%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .composer-grid .form-field.quality-field::before { display: none; }
+  .composer-grid .url-field { border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+  .harbor-banner .composer-grid .form-field select { width: 100%; }
+}
+@media (max-width: 700px) {
+  .dashboard-page .app-meta { gap: 0; }
+  .app-meta .connection-chip { margin-right: 5px; }
+  .dashboard-page .composer-options { margin-top: calc(-1 * var(--space) - 44px); }
+  .dashboard-page .composer-options summary { min-width: 44px; }
+  .dashboard-page .history-header { margin-block: 6px 12px; }
+  .dashboard-page .history-header .history-subtitle { font-size: 12px; }
+  .dashboard-page .history-actions .history-view-btn { font-size: 15px; }
+  .dashboard-page .history-actions { gap: 5px; }
+  .dashboard-page .download-history .history-card { padding: 12px 14px; row-gap: 6px; }
+  .download-history .history-card .history-card-footer { padding-top: 9px; }
+  .dashboard-page .history-card-actions .action-btn { font-size: 15px; }
+  .dashboard-page .history-card .history-card-tags :is(.type-tag, .resolution-tag, .file-size) { font-size: 12px; }
+}
+@media (max-width: 440px) {
+  .dashboard-page .app-header { position: relative; }
+  .app-meta .connection-chip {
+    position: absolute;
+    top: calc(50% + 10px);
+    left: 25px;
+    min-height: 0;
+    font-size: 0;
+    gap: 0;
+    box-shadow: 0 0 0 2px var(--paper);
+  }
+}
+@media (max-width: 379px) {
+  .dashboard-page .app-title { font-size: clamp(15px, 4.6vw, 17px); }
+  .dashboard-page .history-header { gap: 4px; }
+  .dashboard-page .history-header > div:first-child { flex: 1 1 0; min-width: 0; }
+  .dashboard-page .history-title { font-size: clamp(15px, 4.6vw, 16px); }
+  .history-title .media-tile { display: none; }
+  .composer-options summary .harbor-icon:first-child { display: none; }
+  .dashboard-page .app-identity { gap: 6px; }
+}
+
+/* Short tasks open within thumb reach. Long panels scroll independently. */
+@media (max-width: 600px) {
+  .dashboard-page .detail-drawer,
+  .dashboard-page dialog:is(.banner-photo-dialog, .download-action-dialog, .transcript-dialog, .workspace-dialog) {
+    inset: auto 0 0;
+    margin: auto 0 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(100dvh - var(--safe-top) - 18px);
+    padding-bottom: calc(18px + var(--safe-bottom));
+    border-radius: 22px 22px 0 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .dashboard-page .detail-drawer { padding-bottom: var(--safe-bottom); }
+  .detail-drawer .detail-panel { padding: 18px; }
+  .detail-drawer .detail-heading { padding-right: 44px; }
+}

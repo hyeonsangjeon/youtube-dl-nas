@@ -118,5 +118,105 @@
         return true;
     }
 
-    return { escapeHtml, formatBytes, safeThumbnailUrl, fileHref, openPreview, closePreview, trapFocus };
+    function deliveryProgress(data) {
+        if (!data || !['downloading', 'downloading_file', 'merging'].includes(data.status)) return null;
+        const number = Number(data.progress);
+        return Number.isFinite(number) ? Math.max(0, Math.min(100, number)) : 0;
+    }
+
+    // Filter the courier's position twice. The first pass softens bursts from
+    // the downloader, the second carries the current pace into the next update.
+    // The progress fill travels with the courier. Readouts stay exact.
+    function deliveryWalker(lane, fill) {
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+        let job = null;
+        let target = 0;
+        let lead = 0;
+        let position = 0;
+        let lastTime;
+        let frame = null;
+
+        function paint() {
+            lane.style.transform = `translateX(${position}%)`;
+            fill.style.transform = `translateX(${position - 100}%)`;
+        }
+
+        function settle() {
+            if (frame !== null) window.cancelAnimationFrame(frame);
+            frame = null;
+            position = lead = target;
+            paint();
+            lane.classList.remove('is-moving');
+        }
+
+        function advance(now) {
+            // A suspended tab should return at the latest reported position.
+            if (now - lastTime > 500) {
+                settle();
+                return;
+            }
+            // Exact time-based decay keeps the same pace on 60 and 120 Hz
+            // screens. Allow more time for a large jump than a one-percent tick.
+            const gap = Math.abs(target - position);
+            const responseMs = Math.min(250, 100 + 5 * gap);
+            const elapsed = Math.max(0, now - lastTime) / responseMs;
+            const decay = Math.exp(-elapsed);
+            position = target + (position - target + (lead - target) * elapsed) * decay;
+            lead = target + (lead - target) * decay;
+            lastTime = now;
+            if (Math.abs(target - position) < 0.02 && Math.abs(target - lead) < 0.02) {
+                position = lead = target;
+                paint();
+                frame = null;
+                return;
+            }
+            paint();
+            frame = window.requestAnimationFrame(advance);
+        }
+
+        // Finish the current step before resting. A new sample in the
+        // meantime lets the same pair of foot animations run uninterrupted.
+        lane.addEventListener('animationiteration', event => {
+            if (event.animationName === 'courier-step' && frame === null) {
+                lane.classList.remove('is-moving');
+            }
+        });
+        if (reduced.addEventListener) reduced.addEventListener('change', settle);
+        else reduced.addListener(settle);
+        return function move(jobId, percent, paused) {
+            const newJob = job !== jobId;
+            job = jobId;
+            target = percent ?? 0;
+            // A new track or playlist entry can restart progress under the
+            // same job ID. Start there without walking backwards.
+            if (newJob || percent === null || target < position || paused || reduced.matches) {
+                settle();
+            } else if (frame === null && target !== position) {
+                lastTime = window.performance.now();
+                lane.classList.add('is-moving');
+                frame = window.requestAnimationFrame(advance);
+            }
+        };
+    }
+
+    // The worker emits one completion per output in a contiguous batch. Only
+    // retain the current batch, so a long-lived dashboard doesn't log every job.
+    function deliveryCounter() {
+        let lastJob;
+        const outputs = new Set();
+        return function(item) {
+            if (item.status !== 'completed' || item.file_exists === false || !item.uuid) return 0;
+            const job = item.job_id || item.uuid;
+            if (job !== lastJob) {
+                lastJob = job;
+                outputs.clear();
+            }
+            if (outputs.has(item.uuid)) return 0;
+            outputs.add(item.uuid);
+            return outputs.size;
+        };
+    }
+
+    return { escapeHtml, formatBytes, safeThumbnailUrl, fileHref, openPreview, closePreview, trapFocus,
+        deliveryProgress, deliveryWalker, deliveryCounter };
 });

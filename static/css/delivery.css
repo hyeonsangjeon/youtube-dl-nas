@@ -1,0 +1,242 @@
+/* A separate, clipped lane keeps the courier clear of titles and controls. */
+#progress-container {
+  --courier-size: 88px;
+  grid-column: 1 / -1;
+  overflow: hidden;
+  border-radius: 12px;
+}
+.delivery-route {
+  position: relative;
+  box-sizing: content-box;
+  height: var(--courier-size);
+  padding: 6px calc(var(--courier-size) * 1.5) 0 4px;
+  background:
+    url("../images/delivery-pier.svg") 18% bottom / auto 38% repeat-x,
+    url("../images/delivery-light.svg") right bottom / auto 100% no-repeat,
+    url("../images/delivery-bay.svg") right bottom / auto 100% repeat-x;
+}
+.delivery-position { position: relative; height: 100%; }
+.delivery-position .delivery-panda { overflow: visible; }
+.delivery-panda {
+  display: block;
+  width: var(--courier-size);
+  height: auto;
+  pointer-events: none;
+}
+#progress-container .progress {
+  height: 8px;
+  margin: 0;
+  border-radius: 0;
+  background: #d5eeec;
+  box-shadow: none;
+}
+#progress-bar {
+  width: 100%;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, #006d72, #00a887);
+  box-shadow: none;
+  border-radius: 0 8px 8px 0;
+  transition: none;
+}
+#progress-text {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.activity-transfer { flex-wrap: wrap; gap: 4px 12px; }
+.activity-heading { display: flex; align-items: center; flex-wrap: wrap; column-gap: 12px; }
+.activity-heading #activity-summary { flex-basis: 100%; }
+#delivery-motion:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--teal);
+}
+body:not(.delivery-paused) #delivery-motion path:last-child,
+.delivery-paused #delivery-motion path:first-child { display: none; }
+.dashboard-page #messages .delivery-receipt {
+  --courier-size: 78px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 18px 6px 8px;
+  background: linear-gradient(105deg, #dcf8ed, #effbf7);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.delivery-receipt .delivery-panda { flex: none; }
+#messages .delivery-receipt .close { order: 1; margin-left: auto; position: static; padding: 6px; opacity: .72; }
+
+@media (max-width: 700px) {
+  #progress-container { --courier-size: 72px; }
+  .dashboard-page #messages .delivery-receipt {
+    --courier-size: 68px;
+    gap: 6px;
+    padding-right: 8px;
+  }
+  .activity-panel .activity-title-row { flex-wrap: wrap; gap: 4px; }
+  .activity-heading { justify-content: space-between; }
+  .activity-panel #activity-title { max-width: 100%; }
+  .activity-panel #activity-channel { overflow-wrap: anywhere; }
+  .activity-transfer { column-gap: 7px; }
+}
+
+/* The paws pivot at the soles. A stride comprises two alternating steps. */
+.panda-foot-near { transform-origin: 53px 108px; }
+.panda-foot-far { transform-origin: 76px 108px; }
+.panda-shadow { transform-origin: 63px 110px; }
+.panda-body { transform-origin: 62px 91px; }
+.panda-bag { transform-origin: 47px 76px; }
+.panda-tail { transform-origin: 53px 89px; }
+.panda-head { transform-origin: 64px 64px; }
+.panda-cap { transform-origin: 63px 29px; }
+.panda-arm { transform-origin: 49px 75px; }
+.panda-parcel { transform-origin: 85px 84px; }
+.panda-puff { transform-origin: 22px 107px; opacity: 0; }
+.panda-smile, .panda-stars { opacity: 0; }
+[data-state="delivered"] .panda-eyes { opacity: 0; }
+[data-state="delivered"] .panda-smile,
+[data-state="delivered"] .panda-stars { opacity: 1; }
+[data-state="delivered"] .panda-arm { transform: translate(-6px, -2px) rotate(175deg); }
+[data-state="delivered"] .panda-parcel { transform: translate(3px,-6px) rotate(7deg); }
+[data-state="delivered"] .panda-head { transform: rotate(-5deg); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .delivery-panda {
+    --step: 300ms;
+    --stride: calc(2 * var(--step));
+    --swing: cubic-bezier(.77, 0, .175, 1);
+  }
+
+  /* Even when the transfer stalls, the courier can take a breath and blink. */
+  [data-state="walking"] .panda-tail { animation: courier-tail calc(2 * var(--stride)) linear infinite; }
+  [data-state="walking"] .panda-head { animation: courier-tilt calc(2 * var(--stride)) linear -80ms infinite; }
+  [data-state="walking"] .panda-eyes { animation: courier-blink 3s linear infinite; }
+  [data-state="walking"] path.panda-smile { animation: courier-eyelids 3s linear infinite; }
+  .delivery-position:where(:not(.is-moving)) .panda-body { animation: courier-breathe 2s linear infinite; }
+
+  .is-moving .panda-body { animation: courier-step var(--step) linear infinite; }
+  .is-moving .panda-foot { animation: courier-stride var(--stride) linear infinite; }
+  .is-moving .panda-foot-far { animation-delay: calc(-1 * var(--step)); }
+  .is-moving .panda-shadow { animation: courier-shadow var(--step) linear infinite; }
+  .is-moving .panda-bag { animation: courier-satchel var(--stride) linear 80ms infinite; }
+  .is-moving .panda-cap { animation: courier-cap var(--step) linear 50ms infinite; }
+  .is-moving .panda-parcel, .is-moving .panda-arm {
+    animation: courier-carry var(--step) linear 70ms infinite;
+  }
+  .is-moving .panda-puff { animation: courier-puff var(--stride) linear infinite; }
+  .is-moving .panda-puff:last-child { animation-delay: 80ms; }
+
+  [data-state="delivered"] .panda-body { animation: courier-hop 500ms linear; }
+  [data-state="delivered"] .panda-arm { animation: courier-wave 250ms var(--swing) 4 alternate; }
+  [data-state="delivered"] .panda-parcel { animation: courier-present 250ms cubic-bezier(.23, 1, .32, 1); }
+  [data-state="delivered"] .panda-stars { animation: courier-sparkle 500ms linear 2; }
+  body.delivery-paused .delivery-panda * { animation: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #delivery-motion:not([hidden]) { display: none; }
+}
+
+/* Heel contact, weight transfer, toe-off and a tucked swing back to the front. */
+@keyframes courier-stride {
+  0%, 100% { transform: translate(7px, -1px) rotate(-10deg); }
+  8% { transform: translate(6px, 0) rotate(-2deg); }
+  15% { transform: translate(4px, 0) rotate(0); }
+  38% { transform: translate(-4px, 0) rotate(0); }
+  48% { transform: translate(-7px, -1px) rotate(7deg); }
+  56% { transform: translate(-8px, -4px) rotate(14deg); }
+  66% { transform: translate(-6px, -7px) rotate(11deg); }
+  75% { transform: translate(-1px, -8px) rotate(0); }
+  85% { transform: translate(5px, -6px) rotate(-12deg); }
+  93% { transform: translate(7px, -3px) rotate(-14deg); }
+}
+@keyframes courier-step {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  12% { transform: translateY(1px) rotate(1deg); }
+  24% { transform: translateY(0) rotate(.6deg); }
+  40% { transform: translateY(-2.8px) rotate(-.4deg); }
+  55% { transform: translateY(-4.2px) rotate(-1deg); }
+  68% { transform: translateY(-4px) rotate(-1deg); }
+  84% { transform: translateY(-2.5px) rotate(-.6deg); }
+}
+@keyframes courier-shadow {
+  10% { transform: scaleX(1.04); opacity: .32; }
+  55%, 68% { transform: scaleX(.9); opacity: .2; }
+}
+@keyframes courier-tail {
+  0%, 100% { transform: translateY(0) rotate(-6deg); }
+  12.5%, 87.5% { transform: translateY(-1px) rotate(-3deg); }
+  25%, 75% { transform: translateY(-2px) rotate(3deg); }
+  37.5%, 62.5% { transform: translateY(-1px) rotate(9deg); }
+  50% { transform: translateY(0) rotate(11deg); }
+}
+@keyframes courier-tilt {
+  0%, 100% { transform: rotate(-4deg); }
+  12.5%, 87.5% { transform: rotate(-3deg); }
+  25%, 75% { transform: rotate(0); }
+  37.5%, 62.5% { transform: rotate(3deg); }
+  50% { transform: rotate(4deg); }
+}
+@keyframes courier-satchel {
+  0%, 100% { transform: rotate(0); }
+  12%, 38% { transform: rotate(7deg); }
+  25% { transform: rotate(10deg); }
+  62%, 88% { transform: rotate(-7deg); }
+  75% { transform: rotate(-10deg); }
+}
+@keyframes courier-cap {
+  15% { transform: translateY(.8px) rotate(.7deg); }
+  40%, 84% { transform: translateY(-.6px) rotate(-.8deg); }
+  62% { transform: translateY(-1.6px) rotate(-1.6deg); }
+}
+@keyframes courier-carry {
+  18% { transform: translateY(.85px); }
+  40%, 85% { transform: translateY(-.3px); }
+  61% { transform: translateY(-1.2px); }
+}
+@keyframes courier-puff {
+  0% { transform: translate(6px, 0) scale(.9); opacity: 0; }
+  14% { opacity: .88; }
+  56%, 100% { transform: translate(-9px, -7px) scale(1.08); opacity: 0; }
+}
+@keyframes courier-breathe {
+  0%, 100% { transform: translateY(0); }
+  15%, 85% { transform: translateY(-.35px); }
+  35%, 65% { transform: translateY(-1.2px); }
+  50% { transform: translateY(-1.6px); }
+}
+@keyframes courier-blink {
+  0%, 91%, 97%, 100% { opacity: 1; }
+  93%, 95% { opacity: 0; }
+}
+@keyframes courier-eyelids {
+  0%, 91%, 97%, 100% { opacity: 0; }
+  93%, 95% { opacity: 1; }
+}
+@keyframes courier-hop {
+  0%, 100% { transform: translateY(0); }
+  12% { transform: translateY(2px); }
+  28%, 61% { transform: translateY(-3px); }
+  45% { transform: translateY(-5px); }
+  76% { transform: translateY(2px); }
+  90% { transform: translateY(-1px); }
+}
+@keyframes courier-wave {
+  from { transform: translate(-6px,-2px) rotate(156deg); }
+  to { transform: translate(-6px,-2px) rotate(190deg); }
+}
+@keyframes courier-present {
+  from { transform: translate(0,0) rotate(0); }
+}
+@keyframes courier-sparkle {
+  0%, 100% { opacity: 1; transform: translateY(0); }
+  50% { opacity: .4; transform: translateY(-2px); }
+}

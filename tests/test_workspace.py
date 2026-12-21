@@ -27,6 +27,93 @@ def run_javascript(source):
     return json.loads(completed.stdout)
 
 
+def test_delivery_uses_live_transfer_progress_only():
+    result = run_javascript("""
+const { deliveryProgress } = require(process.argv[1] + '/media-ui.js');
+const states = [
+    null, 'checking', 'ready', 'extracting_info', 'queued', 'canceling', 'canceled',
+    'failed', 'duplicate', 'completed', 'downloading', 'downloading_file', 'merging'
+];
+const percentages = [0, '33.5', -20, 120, 'unknown'];
+process.stdout.write(JSON.stringify([
+    states.map(status => deliveryProgress(status && {status, progress: 45})),
+    percentages.map(progress => deliveryProgress({status: 'downloading', progress}))
+]));
+""")
+    assert result == [[None] * 10 + [45, 45, 45], [0, 33.5, 0, 100, 0]]
+
+
+def test_delivery_walker_retargets_and_stops_between_downloads():
+    result = run_javascript("""
+const { deliveryWalker } = require(process.argv[1] + '/media-ui.js');
+let now = 0, next, finishStep, changeMotion;
+const classes = new Set();
+const reduced = {matches: false, addEventListener: (_, fn) => { changeMotion = fn; }};
+global.window = {
+    matchMedia: () => reduced, performance: { now: () => now },
+    requestAnimationFrame: cb => { next = cb; return 1; },
+    cancelAnimationFrame: () => { next = null; }
+};
+const lane = {style: {}, classList: {add: x => classes.add(x), remove: x => classes.delete(x)},
+              addEventListener: (_, fn) => { finishStep = fn; }};
+const fill = {style: {}};
+const move = deliveryWalker(lane, fill);
+const progress = () => parseFloat(lane.style.transform.slice('translateX('.length));
+function tick(ms) {
+    const cb = next;
+    next = null;
+    cb(now += ms);
+    return progress();
+}
+move('a', 10);
+const start = progress();
+move('a', 30);
+const first = tick(100);
+move('a', 65);
+const second = tick(100);
+for (let i = 0; next && i < 150; i++) tick(16);
+const end = progress();
+finishStep({animationName: 'courier-step'});
+const resting = !next && !classes.size && fill.style.transform === 'translateX(-35%)';
+move('a', 80);
+const resumed = tick(2400) === 80 && !next;
+move('a', 3);
+const restarted = progress() === 3 && !next && !classes.size;
+move('a', 90);
+tick(100);
+move('b', 5);
+const restored = resumed && restarted && progress() === 5 && !next && !classes.size;
+move('b', 70);
+tick(50);
+move('b', 70, true);
+const paused = progress() === 70 && !next;
+move('b', 81);
+reduced.matches = true;
+changeMotion();
+move('b', 89);
+const still = progress() === 89 && !next && !classes.size;
+move(null, null);
+process.stdout.write(JSON.stringify([start, first, second, end, resting, restored, paused, still, progress()]));
+""")
+    start, first, second, end, resting, restored, paused, still, cleared = result
+    assert start == 10 and start < first < 30 and first < second < end == 65
+    assert resting and restored and paused and still and cleared == 0
+
+
+def test_delivery_counts_each_saved_output_once_per_job():
+    result = run_javascript("""
+const count = require(process.argv[1] + '/media-ui.js').deliveryCounter();
+const first = {uuid: 'mp4', job_id: 'one', status: 'completed'};
+const items = [
+    {...first, status: 'failed'}, {...first, status: 'canceled'}, first, first,
+    {...first, uuid: 'srt'}, first, {...first, job_id: 'two'},
+    {uuid: 'legacy', status: 'completed'}, {...first, file_exists: false}
+];
+process.stdout.write(JSON.stringify(items.map(count)));
+""")
+    assert result == [0, 0, 1, 0, 2, 0, 1, 1, 0]
+
+
 def test_preview_selection_never_includes_invalid_or_out_of_range_candidates():
     result = run_javascript("""
 const workspace = require(process.argv[1] + '/workspace.js');
@@ -221,31 +308,37 @@ def test_ai_connect_does_not_persist_raw_tokens_in_the_browser():
     assert "cache: 'no-store'" in workspace
 
 
-@pytest.mark.parametrize("page,collection_id", [
+WORKSPACE_ROUTES = [
     ("downloads", ""),
     ("collections", ""),
     ("collections", "test-collection"),
     ("ai-connect", ""),
-])
-def test_shared_template_renders_each_route_without_losing_navigation(page, collection_id):
+]
+
+
+def render_workspace(page="downloads", collection_id="", locale="en"):
     from i18n import catalog_json, get_translator, locale_options
 
-    rendered = template(
+    return template(
         "static/template/index.tpl",
         template_lookup=[str(ROOT)],
         page=page,
         collection_id=collection_id,
-        locale="en",
-        locale_json='"en"',
+        locale=locale,
+        locale_json=json.dumps(locale),
         locale_options=locale_options(),
         locale_next="/youtube-dl",
-        translations_json=catalog_json("en"),
+        translations_json=catalog_json(locale),
         shared_url_json='""',
         userNm="demo-user",
         app_version="test",
-        t=get_translator("en"),
+        t=get_translator(locale),
     )
 
+
+@pytest.mark.parametrize("page,collection_id", WORKSPACE_ROUTES)
+def test_shared_template_renders_each_route_without_losing_navigation(page, collection_id):
+    rendered = render_workspace(page, collection_id)
     assert rendered.count('id="main-content"') == 1
     assert rendered.count('aria-current="page"') == 1
     assert f'data-page="{page}"' in rendered
@@ -265,17 +358,64 @@ def test_shared_template_renders_each_route_without_losing_navigation(page, coll
         assert "YOUR_MCP_TOKEN" in rendered
 
 
+@pytest.mark.parametrize("page,collection_id", WORKSPACE_ROUTES)
 @pytest.mark.parametrize("locale", ["en", "ko-KR", "pl-PL", "zh-CN"])
-def test_download_form_order_and_accessible_tools(locale):
-    from i18n import catalog_json, get_translator, locale_options
+def test_banner_scene_controls_are_localized_and_bundled(page, collection_id, locale):
+    from i18n import get_translator
 
     t = get_translator(locale)
-    page = BeautifulSoup(template(
-        "static/template/index.tpl", template_lookup=[str(ROOT)],
-        locale=locale, locale_json=json.dumps(locale), locale_options=locale_options(),
-        locale_next="/youtube-dl", translations_json=catalog_json(locale),
-        shared_url_json='""', userNm="demo", app_version="test", t=t,
-    ), "html.parser")
+    doc = BeautifulSoup(render_workspace(page, collection_id, locale), "html.parser")
+    camera = doc.select_one('button[aria-controls="banner-photo-dialog"]')
+    assert camera["type"] == "button"
+    assert camera["aria-haspopup"] == "dialog"
+    assert camera["aria-label"] == t("banner.edit")
+    editor = doc.find("dialog", id=camera["aria-controls"])
+    assert editor.find(id=editor["aria-labelledby"]).get_text(strip=True) == t("banner.edit")
+    assert editor.find(id=editor["aria-describedby"]).get_text(strip=True) == t("banner.local")
+
+    # The shortcuts and the editor must agree on each numbered scene. Neither
+    # may submit the surrounding download form.
+    scenes = ["harbor", "forest", "rooftop", "moon"]
+    shortcuts = doc.select(".banner-tools button[data-theme]")
+    presets = editor.select("button[data-theme]")
+    for buttons in (shortcuts, presets):
+        assert [button["data-theme"] for button in buttons] == scenes
+        assert buttons[0].find_parent(role="group")["aria-label"] == t("banner.scenes")
+        for button in buttons:
+            assert button["type"] == "button"
+            assert button["aria-pressed"] in ("true", "false")
+            assert t("banner." + button["data-theme"]) in button["aria-label"]
+
+    for preset in presets:
+        filename = preset["data-theme"] + ".webp"
+        assert preset.img["src"].partition("?")[0] == "/youtube-dl/static/images/" + filename
+        assert (ROOT / "static" / "images" / filename).stat().st_size > 0
+    scripts = [script["src"].partition("?")[0] for script in doc.select("script[src]")]
+    assert "/youtube-dl/static/logical_js/banner-photo.js" in scripts
+    assert (SCRIPTS / "banner-photo.js").stat().st_size > 0
+    theme = doc.select_one('#theme-selector')
+    assert theme.find_parent("label").select_one("span").get_text(strip=True) == t("theme.label")
+    assert [(option["value"], option.get_text(strip=True)) for option in theme.select("option")] == [
+        (value, t("theme." + value)) for value in ("system", "light", "dark")
+    ]
+    assert "/youtube-dl/static/logical_js/theme.js" in scripts
+    assert (ROOT / "static/images/harbor-night.webp").stat().st_size > 0
+    assert doc.select_one('link[rel="icon"]')["href"].startswith("/youtube-dl/static/pwa/favicon-32.png")
+    assert doc.select_one('link[rel="apple-touch-icon"]')["sizes"] == "180x180"
+
+
+@pytest.mark.parametrize("locale", ["en", "ko-KR", "pl-PL", "zh-CN"])
+def test_download_form_order_and_accessible_tools(locale):
+    from i18n import get_translator
+
+    t = get_translator(locale)
+    page = BeautifulSoup(render_workspace(locale=locale), "html.parser")
+    assert page.select_one('#progress-container[hidden] .delivery-panda[aria-hidden="true"]')
+    assert page.select_one('#progress-bar[role="progressbar"]')["aria-labelledby"] == "activity-title"
+    pause = page.select_one('button#delivery-motion[hidden]')
+    assert pause["type"] == "button"
+    assert pause["aria-label"] == t("activity.pause_motion")
+    assert pause.get_text(strip=True) == t("activity.motion")
     assert [el["id"] for el in page.select(".composer-grid :is(input, select, button)")] == [
         "url", "selResolution", "selSubtitleLanguage", "send",
     ]

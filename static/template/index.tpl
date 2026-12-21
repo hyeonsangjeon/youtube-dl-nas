@@ -6,20 +6,28 @@
 <head>
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 
     <meta name="description" content="{{t('dashboard.meta_description')}}">
-    <meta name="theme-color" content="#168a92">
+    <meta name="theme-color" content="#fcfaf7">
+    <script src="/youtube-dl/static/logical_js/theme.js?v={{app_version}}"></script>
     <meta name="author" content="">
     <link rel="manifest" href="/manifest.webmanifest">
-    <link rel="icon" href="/youtube-dl/static/pwa/icon-192.png">
-    <link rel="apple-touch-icon" href="/youtube-dl/static/pwa/icon-192.png">
-
+    <link rel="icon" type="image/png" sizes="32x32" href="/youtube-dl/static/pwa/favicon-32.png?v={{app_version}}">
+    <link rel="apple-touch-icon" sizes="180x180" href="/youtube-dl/static/pwa/apple-touch-icon.png?v={{app_version}}">
     <title>{{(t('workspace.collections') + ' - ') if page == 'collections' else (t('workspace.ai_connect') + ' - ') if page == 'ai-connect' else ''}}youtube-dl NAS</title>
 
     <link href="/youtube-dl/static/css/bootstrap.min.css" rel="stylesheet">
-    <link href="/youtube-dl/static/css/style.css?v={{app_version}}" rel="stylesheet">
+    <link href="/youtube-dl/static/css/style.css?v={{app_version}}-delivery" rel="stylesheet">
     <link href="/youtube-dl/static/css/workspace.css?v={{app_version}}" rel="stylesheet">
+    <link href="/youtube-dl/static/css/harbor-base.css?v={{app_version}}" rel="stylesheet">
+    <link href="/youtube-dl/static/css/banner-photo.css?v={{app_version}}" rel="stylesheet">
+    <link href="/youtube-dl/static/css/harbor.css?v={{app_version}}" rel="stylesheet">
+    % if page == 'downloads':
+    <link href="/youtube-dl/static/css/delivery.css?v={{app_version}}-walk" rel="stylesheet">
+    % end
+    <link href="/youtube-dl/static/css/theme.css?v={{app_version}}" rel="stylesheet">
+    <link href="/youtube-dl/static/css/mobile.css?v={{app_version}}" rel="stylesheet">
 </head>
 
 <body class="dashboard-page" data-page="{{page}}" data-collection-id="{{collection_id}}">
@@ -31,17 +39,32 @@
 
             <header class="app-header">
                 <div class="app-identity">
-                    <img src="/youtube-dl/static/pwa/icon-192.png" width="44" height="44" alt="">
+                    <img src="/youtube-dl/static/pwa/icon-192.png?v={{app_version}}" width="44" height="44" alt="Popo">
                     <div>
                         <h1 class="app-title">youtube-dl NAS</h1>
-                        <p class="app-subtitle">{{t('dashboard.subtitle')}}</p>
+                        <p class="sr-only">{{t('dashboard.subtitle')}}</p>
                     </div>
                 </div>
+                <nav class="workspace-nav" aria-label="{{t('workspace.navigation')}}">
+                    <a href="/youtube-dl"{{!' aria-current="page"' if page == 'downloads' else ''}}>
+                        <svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#download"/></svg>
+                        {{t('workspace.downloads')}}
+                    </a>
+                    <a href="/youtube-dl/collections"{{!' aria-current="page"' if page == 'collections' else ''}}>
+                        <svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#folder"/></svg>
+                        {{t('workspace.collections')}}
+                    </a>
+                    <a href="/youtube-dl/ai-connect"{{!' aria-current="page"' if page == 'ai-connect' else ''}}>
+                        <svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#spark"/></svg>
+                        {{t('workspace.ai_connect')}}
+                    </a>
+                </nav>
                 <div class="app-meta">
+                    <span id="connection-status" class="connection-chip status-pending">{{t('dashboard.connecting')}}</span>
                     <form class="locale-form locale-form-dashboard" action="/locale" method="POST">
                         <input type="hidden" name="next" value="{{locale_next}}">
                         <label for="locale-selector" class="sr-only">{{t('common.language')}}</label>
-                        <span class="locale-icon" aria-hidden="true">&#127760;</span>
+                        <svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#globe"/></svg>
                         <select id="locale-selector" name="locale" aria-label="{{t('common.language')}}" onchange="this.form.submit()">
                         % for locale_code, locale_name in locale_options:
                             <option value="{{locale_code}}"{{!' selected' if locale_code == locale else ''}}>{{locale_name}}</option>
@@ -49,243 +72,232 @@
                         </select>
                     </form>
                     <span class="user-chip">
-                        <span class="glyphicon glyphicon-user" aria-hidden="true"></span>
-                        {{userNm}}
+                        <svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#user"/></svg>
+                        <span>{{userNm}}</span>
                     </span>
-                    <span id="connection-status" class="connection-chip status-pending">{{t('dashboard.connecting')}}</span>
+                    % include('static/template/theme-picker.tpl')
                     <form class="logout-form" method="POST" action="/logout">
                         <button type="submit" class="logout-btn" title="{{t('dashboard.logout')}}" aria-label="{{t('dashboard.logout')}}">
-                            <span class="glyphicon glyphicon-log-out" aria-hidden="true"></span>
-                            <span class="logout-label">{{t('dashboard.logout')}}</span>
+                            <svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#logout"/></svg>
+                            <span class="sr-only">{{t('dashboard.logout')}}</span>
                         </button>
                     </form>
                 </div>
             </header>
 
-            <nav class="workspace-nav" aria-label="{{t('workspace.navigation')}}">
-                <a href="/youtube-dl"{{!' aria-current="page"' if page == 'downloads' else ''}}>
-                    <span class="glyphicon glyphicon-download-alt" aria-hidden="true"></span>
-                    {{t('workspace.downloads')}}
-                </a>
-                <a href="/youtube-dl/collections"{{!' aria-current="page"' if page == 'collections' else ''}}>
-                    <span class="glyphicon glyphicon-folder-open" aria-hidden="true"></span>
-                    {{t('workspace.collections')}}
-                </a>
-                <a href="/youtube-dl/ai-connect"{{!' aria-current="page"' if page == 'ai-connect' else ''}}>
-                    <span class="glyphicon glyphicon-link" aria-hidden="true"></span>
-                    {{t('workspace.ai_connect')}}
-                </a>
-            </nav>
-
             % if page == 'downloads':
             <div class="dashboard-layout">
                 <main id="main-content" class="dashboard-main" tabindex="-1">
-                    <section class="panel download-composer">
+                    <section class="panel download-composer" aria-labelledby="new-download-heading">
                         <form id="form1" class="download-form">
-                            <div class="composer-heading">
-                                <h2>{{t('composer.heading')}}</h2>
-                                <div class="mode-tabs" role="group" aria-label="{{t('composer.mode_label')}}">
-                                    <button type="button" class="mode-tab active" data-download-mode="video" aria-pressed="true">{{t('composer.video')}}</button>
-                                    <button type="button" class="mode-tab" data-download-mode="audio" aria-pressed="false">{{t('composer.audio')}}</button>
-                                    <button type="button" class="mode-tab" data-download-mode="subtitle" aria-pressed="false">{{t('composer.subtitle')}}</button>
+                            <div class="harbor-banner">
+                                <div class="harbor-scene" aria-hidden="true"></div>
+                                <div class="composer-heading">
+                                    <h2 id="new-download-heading">{{t('composer.heading')}}<svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#spark"/></svg></h2>
+                                    <div class="mode-tabs" role="group" aria-label="{{t('composer.mode_label')}}">
+                                        <button type="button" class="mode-tab active" data-download-mode="video" aria-pressed="true"><svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#video"/></svg>{{t('composer.video')}}</button>
+                                        <button type="button" class="mode-tab" data-download-mode="audio" aria-pressed="false"><svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#audio"/></svg>{{t('composer.audio')}}</button>
+                                        <button type="button" class="mode-tab" data-download-mode="subtitle" aria-pressed="false"><svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#subtitle"/></svg>{{t('composer.subtitle')}}</button>
+                                    </div>
                                 </div>
-                            </div>
-                            <div class="composer-grid">
-                                <label class="form-field url-field">
-                                    <span>{{t('composer.url')}}</span>
-                                    <input name="url" id="url" type="url" class="form-control admin-control" placeholder="https://…" inputmode="url" autocapitalize="none" spellcheck="false">
-                                </label>
-                                <label class="form-field quality-field">
-                                    <span>{{t('composer.quality')}}</span>
-                                    <select title="{{t('composer.resolution_title')}}" id="selResolution" class="form-control admin-control">
-                                    <option>best</option>
-                                    <option value="compatible-mp4">{{t('composer.compatible_mp4')}}</option>
-                                    <option>2160p</option>
-                                    <option>1440p</option>
-                                    <option>1080p</option>
-                                    <option>720p</option>
-                                    <option>480p</option>
-                                    <option>360p</option>
-                                    <option>240p</option>
-                                    <option>144p</option>
-                                    <option>audio-m4a</option>
-                                    <option>audio-mp3</option>
-                                    <option>audio-opus</option>
-                                    <option>srt</option>
-                                    <option>vtt</option>
-                                    </select>
-                                </label>
-                                <label class="form-field subtitle-field" id="subtitleLanguageContainer" hidden>
-                                    <span>{{t('composer.subtitle_language')}}</span>
-                                    <select title="{{t('composer.subtitle_language_title')}}" id="selSubtitleLanguage" class="form-control admin-control">
-                                    <option value="en">English</option>
-                                    <option value="ko">Korean</option>
-                                    <option value="ja">Japanese</option>
-                                    <option value="zh-Hans">Chinese (Simplified)</option>
-                                    <option value="es">Spanish</option>
-                                    <option value="fr">French</option>
-                                    <option value="de">German</option>
-                                    <option value="it">Italian</option>
-                                    <option value="pt">Portuguese</option>
-                                    <option value="ru">Russian</option>
-                                    <option value="zh-Hant">Chinese (Traditional)</option>
-                                    <option value="ar">Arabic</option>
-                                    <option value="hi">Hindi</option>
-                                    <option value="th">Thai</option>
-                                    <option value="vi">Vietnamese</option>
-                                    <option value="ab">Abkhazian</option>
-                                    <option value="aa">Afar</option>
-                                    <option value="af">Afrikaans</option>
-                                    <option value="ak">Akan</option>
-                                    <option value="sq">Albanian</option>
-                                    <option value="am">Amharic</option>
-                                    <option value="hy">Armenian</option>
-                                    <option value="as">Assamese</option>
-                                    <option value="ay">Aymara</option>
-                                    <option value="az">Azerbaijani</option>
-                                    <option value="bn">Bangla</option>
-                                    <option value="ba">Bashkir</option>
-                                    <option value="eu">Basque</option>
-                                    <option value="be">Belarusian</option>
-                                    <option value="bho">Bhojpuri</option>
-                                    <option value="bs">Bosnian</option>
-                                    <option value="br">Breton</option>
-                                    <option value="bg">Bulgarian</option>
-                                    <option value="my">Burmese</option>
-                                    <option value="ca">Catalan</option>
-                                    <option value="ceb">Cebuano</option>
-                                    <option value="co">Corsican</option>
-                                    <option value="hr">Croatian</option>
-                                    <option value="cs">Czech</option>
-                                    <option value="da">Danish</option>
-                                    <option value="dv">Divehi</option>
-                                    <option value="nl">Dutch</option>
-                                    <option value="dz">Dzongkha</option>
-                                    <option value="en-orig">English (Original)</option>
-                                    <option value="eo">Esperanto</option>
-                                    <option value="et">Estonian</option>
-                                    <option value="ee">Ewe</option>
-                                    <option value="fo">Faroese</option>
-                                    <option value="fj">Fijian</option>
-                                    <option value="fil">Filipino</option>
-                                    <option value="fi">Finnish</option>
-                                    <option value="gaa">Ga</option>
-                                    <option value="gl">Galician</option>
-                                    <option value="lg">Ganda</option>
-                                    <option value="ka">Georgian</option>
-                                    <option value="el">Greek</option>
-                                    <option value="gn">Guarani</option>
-                                    <option value="gu">Gujarati</option>
-                                    <option value="ht">Haitian Creole</option>
-                                    <option value="ha">Hausa</option>
-                                    <option value="haw">Hawaiian</option>
-                                    <option value="iw">Hebrew</option>
-                                    <option value="hmn">Hmong</option>
-                                    <option value="hu">Hungarian</option>
-                                    <option value="is">Icelandic</option>
-                                    <option value="ig">Igbo</option>
-                                    <option value="id">Indonesian</option>
-                                    <option value="iu">Inuktitut</option>
-                                    <option value="ga">Irish</option>
-                                    <option value="jv">Javanese</option>
-                                    <option value="kl">Kalaallisut</option>
-                                    <option value="kn">Kannada</option>
-                                    <option value="kk">Kazakh</option>
-                                    <option value="kha">Khasi</option>
-                                    <option value="km">Khmer</option>
-                                    <option value="rw">Kinyarwanda</option>
-                                    <option value="kri">Krio</option>
-                                    <option value="ku">Kurdish</option>
-                                    <option value="ky">Kyrgyz</option>
-                                    <option value="lo">Lao</option>
-                                    <option value="la">Latin</option>
-                                    <option value="lv">Latvian</option>
-                                    <option value="ln">Lingala</option>
-                                    <option value="lt">Lithuanian</option>
-                                    <option value="lua">Luba-Lulua</option>
-                                    <option value="luo">Luo</option>
-                                    <option value="lb">Luxembourgish</option>
-                                    <option value="mk">Macedonian</option>
-                                    <option value="mg">Malagasy</option>
-                                    <option value="ms">Malay</option>
-                                    <option value="ml">Malayalam</option>
-                                    <option value="mt">Maltese</option>
-                                    <option value="gv">Manx</option>
-                                    <option value="mi">Māori</option>
-                                    <option value="mr">Marathi</option>
-                                    <option value="mn">Mongolian</option>
-                                    <option value="mfe">Morisyen</option>
-                                    <option value="ne">Nepali</option>
-                                    <option value="new">Newari</option>
-                                    <option value="nso">Northern Sotho</option>
-                                    <option value="no">Norwegian</option>
-                                    <option value="ny">Nyanja</option>
-                                    <option value="oc">Occitan</option>
-                                    <option value="or">Odia</option>
-                                    <option value="om">Oromo</option>
-                                    <option value="os">Ossetic</option>
-                                    <option value="pam">Pampanga</option>
-                                    <option value="ps">Pashto</option>
-                                    <option value="fa">Persian</option>
-                                    <option value="pl">Polish</option>
-                                    <option value="pt-PT">Portuguese (Portugal)</option>
-                                    <option value="pa">Punjabi</option>
-                                    <option value="qu">Quechua</option>
-                                    <option value="ro">Romanian</option>
-                                    <option value="rn">Rundi</option>
-                                    <option value="sm">Samoan</option>
-                                    <option value="sg">Sango</option>
-                                    <option value="sa">Sanskrit</option>
-                                    <option value="gd">Scottish Gaelic</option>
-                                    <option value="sr">Serbian</option>
-                                    <option value="crs">Seselwa Creole French</option>
-                                    <option value="sn">Shona</option>
-                                    <option value="sd">Sindhi</option>
-                                    <option value="si">Sinhala</option>
-                                    <option value="sk">Slovak</option>
-                                    <option value="sl">Slovenian</option>
-                                    <option value="so">Somali</option>
-                                    <option value="st">Southern Sotho</option>
-                                    <option value="su">Sundanese</option>
-                                    <option value="sw">Swahili</option>
-                                    <option value="ss">Swati</option>
-                                    <option value="sv">Swedish</option>
-                                    <option value="tg">Tajik</option>
-                                    <option value="ta">Tamil</option>
-                                    <option value="tt">Tatar</option>
-                                    <option value="te">Telugu</option>
-                                    <option value="bo">Tibetan</option>
-                                    <option value="ti">Tigrinya</option>
-                                    <option value="to">Tongan</option>
-                                    <option value="ts">Tsonga</option>
-                                    <option value="tn">Tswana</option>
-                                    <option value="tum">Tumbuka</option>
-                                    <option value="tr">Turkish</option>
-                                    <option value="tk">Turkmen</option>
-                                    <option value="uk">Ukrainian</option>
-                                    <option value="ur">Urdu</option>
-                                    <option value="ug">Uyghur</option>
-                                    <option value="uz">Uzbek</option>
-                                    <option value="ve">Venda</option>
-                                    <option value="war">Waray</option>
-                                    <option value="cy">Welsh</option>
-                                    <option value="fy">Western Frisian</option>
-                                    <option value="wo">Wolof</option>
-                                    <option value="xh">Xhosa</option>
-                                    <option value="yi">Yiddish</option>
-                                    <option value="yo">Yoruba</option>
-                                    <option value="zu">Zulu</option>
-                                    </select>
-                                </label>
-                                <button id="send" type="submit" class="btn btn-primary submit-btn">
-                                    <span class="glyphicon glyphicon-plus" aria-hidden="true"></span>
-                                    {{t('composer.submit')}}
-                                </button>
+                                <div class="composer-grid">
+                                    <label class="form-field url-field">
+                                        <span class="sr-only">{{t('composer.url')}}</span><svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#link"/></svg>
+                                        <input name="url" id="url" type="url" class="form-control admin-control" placeholder="{{t('composer.url')}}" required inputmode="url" autocapitalize="none" spellcheck="false">
+                                    </label>
+                                    <label class="form-field quality-field">
+                                        <span class="sr-only">{{t('composer.quality')}}</span>
+                                        <select title="{{t('composer.resolution_title')}}" id="selResolution" class="form-control admin-control">
+                                        <option>best</option>
+                                        <option value="compatible-mp4">{{t('composer.compatible_mp4')}}</option>
+                                        <option>2160p</option>
+                                        <option>1440p</option>
+                                        <option>1080p</option>
+                                        <option>720p</option>
+                                        <option>480p</option>
+                                        <option>360p</option>
+                                        <option>240p</option>
+                                        <option>144p</option>
+                                        <option>audio-m4a</option>
+                                        <option>audio-mp3</option>
+                                        <option>audio-opus</option>
+                                        <option>srt</option>
+                                        <option>vtt</option>
+                                        </select>
+                                    </label>
+                                    <label class="form-field subtitle-field" id="subtitleLanguageContainer" hidden>
+                                        <span class="sr-only">{{t('composer.subtitle_language')}}</span>
+                                        <select title="{{t('composer.subtitle_language_title')}}" id="selSubtitleLanguage" class="form-control admin-control">
+                                        <option value="en">English</option>
+                                        <option value="ko">Korean</option>
+                                        <option value="ja">Japanese</option>
+                                        <option value="zh-Hans">Chinese (Simplified)</option>
+                                        <option value="es">Spanish</option>
+                                        <option value="fr">French</option>
+                                        <option value="de">German</option>
+                                        <option value="it">Italian</option>
+                                        <option value="pt">Portuguese</option>
+                                        <option value="ru">Russian</option>
+                                        <option value="zh-Hant">Chinese (Traditional)</option>
+                                        <option value="ar">Arabic</option>
+                                        <option value="hi">Hindi</option>
+                                        <option value="th">Thai</option>
+                                        <option value="vi">Vietnamese</option>
+                                        <option value="ab">Abkhazian</option>
+                                        <option value="aa">Afar</option>
+                                        <option value="af">Afrikaans</option>
+                                        <option value="ak">Akan</option>
+                                        <option value="sq">Albanian</option>
+                                        <option value="am">Amharic</option>
+                                        <option value="hy">Armenian</option>
+                                        <option value="as">Assamese</option>
+                                        <option value="ay">Aymara</option>
+                                        <option value="az">Azerbaijani</option>
+                                        <option value="bn">Bangla</option>
+                                        <option value="ba">Bashkir</option>
+                                        <option value="eu">Basque</option>
+                                        <option value="be">Belarusian</option>
+                                        <option value="bho">Bhojpuri</option>
+                                        <option value="bs">Bosnian</option>
+                                        <option value="br">Breton</option>
+                                        <option value="bg">Bulgarian</option>
+                                        <option value="my">Burmese</option>
+                                        <option value="ca">Catalan</option>
+                                        <option value="ceb">Cebuano</option>
+                                        <option value="co">Corsican</option>
+                                        <option value="hr">Croatian</option>
+                                        <option value="cs">Czech</option>
+                                        <option value="da">Danish</option>
+                                        <option value="dv">Divehi</option>
+                                        <option value="nl">Dutch</option>
+                                        <option value="dz">Dzongkha</option>
+                                        <option value="en-orig">English (Original)</option>
+                                        <option value="eo">Esperanto</option>
+                                        <option value="et">Estonian</option>
+                                        <option value="ee">Ewe</option>
+                                        <option value="fo">Faroese</option>
+                                        <option value="fj">Fijian</option>
+                                        <option value="fil">Filipino</option>
+                                        <option value="fi">Finnish</option>
+                                        <option value="gaa">Ga</option>
+                                        <option value="gl">Galician</option>
+                                        <option value="lg">Ganda</option>
+                                        <option value="ka">Georgian</option>
+                                        <option value="el">Greek</option>
+                                        <option value="gn">Guarani</option>
+                                        <option value="gu">Gujarati</option>
+                                        <option value="ht">Haitian Creole</option>
+                                        <option value="ha">Hausa</option>
+                                        <option value="haw">Hawaiian</option>
+                                        <option value="iw">Hebrew</option>
+                                        <option value="hmn">Hmong</option>
+                                        <option value="hu">Hungarian</option>
+                                        <option value="is">Icelandic</option>
+                                        <option value="ig">Igbo</option>
+                                        <option value="id">Indonesian</option>
+                                        <option value="iu">Inuktitut</option>
+                                        <option value="ga">Irish</option>
+                                        <option value="jv">Javanese</option>
+                                        <option value="kl">Kalaallisut</option>
+                                        <option value="kn">Kannada</option>
+                                        <option value="kk">Kazakh</option>
+                                        <option value="kha">Khasi</option>
+                                        <option value="km">Khmer</option>
+                                        <option value="rw">Kinyarwanda</option>
+                                        <option value="kri">Krio</option>
+                                        <option value="ku">Kurdish</option>
+                                        <option value="ky">Kyrgyz</option>
+                                        <option value="lo">Lao</option>
+                                        <option value="la">Latin</option>
+                                        <option value="lv">Latvian</option>
+                                        <option value="ln">Lingala</option>
+                                        <option value="lt">Lithuanian</option>
+                                        <option value="lua">Luba-Lulua</option>
+                                        <option value="luo">Luo</option>
+                                        <option value="lb">Luxembourgish</option>
+                                        <option value="mk">Macedonian</option>
+                                        <option value="mg">Malagasy</option>
+                                        <option value="ms">Malay</option>
+                                        <option value="ml">Malayalam</option>
+                                        <option value="mt">Maltese</option>
+                                        <option value="gv">Manx</option>
+                                        <option value="mi">Māori</option>
+                                        <option value="mr">Marathi</option>
+                                        <option value="mn">Mongolian</option>
+                                        <option value="mfe">Morisyen</option>
+                                        <option value="ne">Nepali</option>
+                                        <option value="new">Newari</option>
+                                        <option value="nso">Northern Sotho</option>
+                                        <option value="no">Norwegian</option>
+                                        <option value="ny">Nyanja</option>
+                                        <option value="oc">Occitan</option>
+                                        <option value="or">Odia</option>
+                                        <option value="om">Oromo</option>
+                                        <option value="os">Ossetic</option>
+                                        <option value="pam">Pampanga</option>
+                                        <option value="ps">Pashto</option>
+                                        <option value="fa">Persian</option>
+                                        <option value="pl">Polish</option>
+                                        <option value="pt-PT">Portuguese (Portugal)</option>
+                                        <option value="pa">Punjabi</option>
+                                        <option value="qu">Quechua</option>
+                                        <option value="ro">Romanian</option>
+                                        <option value="rn">Rundi</option>
+                                        <option value="sm">Samoan</option>
+                                        <option value="sg">Sango</option>
+                                        <option value="sa">Sanskrit</option>
+                                        <option value="gd">Scottish Gaelic</option>
+                                        <option value="sr">Serbian</option>
+                                        <option value="crs">Seselwa Creole French</option>
+                                        <option value="sn">Shona</option>
+                                        <option value="sd">Sindhi</option>
+                                        <option value="si">Sinhala</option>
+                                        <option value="sk">Slovak</option>
+                                        <option value="sl">Slovenian</option>
+                                        <option value="so">Somali</option>
+                                        <option value="st">Southern Sotho</option>
+                                        <option value="su">Sundanese</option>
+                                        <option value="sw">Swahili</option>
+                                        <option value="ss">Swati</option>
+                                        <option value="sv">Swedish</option>
+                                        <option value="tg">Tajik</option>
+                                        <option value="ta">Tamil</option>
+                                        <option value="tt">Tatar</option>
+                                        <option value="te">Telugu</option>
+                                        <option value="bo">Tibetan</option>
+                                        <option value="ti">Tigrinya</option>
+                                        <option value="to">Tongan</option>
+                                        <option value="ts">Tsonga</option>
+                                        <option value="tn">Tswana</option>
+                                        <option value="tum">Tumbuka</option>
+                                        <option value="tr">Turkish</option>
+                                        <option value="tk">Turkmen</option>
+                                        <option value="uk">Ukrainian</option>
+                                        <option value="ur">Urdu</option>
+                                        <option value="ug">Uyghur</option>
+                                        <option value="uz">Uzbek</option>
+                                        <option value="ve">Venda</option>
+                                        <option value="war">Waray</option>
+                                        <option value="cy">Welsh</option>
+                                        <option value="fy">Western Frisian</option>
+                                        <option value="wo">Wolof</option>
+                                        <option value="xh">Xhosa</option>
+                                        <option value="yi">Yiddish</option>
+                                        <option value="yo">Yoruba</option>
+                                        <option value="zu">Zulu</option>
+                                        </select>
+                                    </label>
+                                    <button id="send" type="submit" class="btn btn-primary submit-btn">
+                                        <svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#plus"/></svg>
+                                        {{t('composer.submit')}}
+                                    </button>
+                                </div>
+                                % include('static/template/banner-photo.tpl')
                             </div>
                             <details id="download-options" class="composer-options">
                                 <summary>
-                                    <span class="glyphicon glyphicon-cog" aria-hidden="true"></span>
-                                    {{t('composer.options')}}
+                                    <svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#options"/></svg>
+                                    {{t('composer.options')}}<svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#down"/></svg>
                                     <span id="playlist-guard-badge" class="options-alert" hidden>{{t('composer.playlist_detected')}}</span>
                                 </summary>
                                 <div class="composer-options-grid">
@@ -364,30 +376,33 @@
                             </details>
                         </form>
 
-                        <div id="thumbnail-container" class="download-preview" style="display: none;">
-                            <img id="video-thumbnail" src="" alt="{{t('composer.thumbnail_alt')}}">
-                            <div>
-                                <h4 id="video-title-display"></h4>
-                                <p id="video-channel-display"></p>
-                            </div>
-                        </div>
                     </section>
 
-                    <section class="panel activity-panel">
+                    % include('static/template/delivery-colors.tpl')
+                    <section class="panel activity-panel is-idle">
                         <div class="panel-heading-row">
-                            <div>
-                                <h2>{{t('activity.heading')}}</h2>
+                            <div class="activity-heading">
+                                <h2><svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#pulse"/></svg>{{t('activity.heading')}}</h2>
+                                <button id="delivery-motion" type="button" hidden
+                                        title="{{t('activity.pause_motion')}}" aria-label="{{t('activity.pause_motion')}}">
+                                    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                                        <path d="M3 2h3v12H3zm7 0h3v12h-3z"/>
+                                        <path d="M4 2l10 6-10 6z"/>
+                                    </svg>
+                                    {{t('activity.motion')}}
+                                </button>
                                 <p id="activity-summary">{{t('activity.no_active')}}</p>
                             </div>
+                            <span id="queue-count" class="metric-pill">{{t('activity.queue_count', count=0)}}</span>
                             <div class="activity-metrics">
+                                <svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#drive"/></svg>
                                 <span id="storage-status" class="metric-pill storage-pill" hidden></span>
-                                <span id="queue-count" class="metric-pill">{{t('activity.queue_count', count=0)}}</span>
                             </div>
                         </div>
                         <div class="activity-content">
                             <div class="activity-thumbnail">
                                 <img id="activity-thumbnail-image" src="" alt="" style="display: none;">
-                                <span id="activity-thumbnail-placeholder" class="glyphicon glyphicon-facetime-video" aria-hidden="true"></span>
+                                <span id="activity-thumbnail-placeholder" class="media-tile" aria-hidden="true"></span>
                             </div>
                             <div class="activity-main">
                                 <div class="activity-title-row">
@@ -402,15 +417,20 @@
                                 </div>
                                 <p id="activity-channel">{{t('activity.waiting_next')}}</p>
                                 <div id="activity-transfer" class="activity-transfer" hidden>
+                                    <span id="progress-text">0%</span>
                                     <span id="activity-speed">--</span>
                                     <span id="activity-eta">{{t('activity.eta', value='--')}}</span>
                                 </div>
-                                <div id="progress-container" class="progress-shell" style="display: none;">
-                                    <div class="progress">
-                                        <div id="progress-bar" class="progress-bar progress-bar-striped active" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" style="width: 0%">
-                                            <span id="progress-text">0%</span>
-                                        </div>
+                            </div>
+                            <div id="progress-container" class="progress-shell" hidden>
+                                <div class="delivery-route" aria-hidden="true">
+                                    <div class="delivery-position">
+                                        % include('static/template/delivery-panda.tpl')
                                     </div>
+                                </div>
+                                <div class="progress">
+                                    <div id="progress-bar" class="progress-bar" role="progressbar" aria-labelledby="activity-title"
+                                         aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
                                 </div>
                             </div>
                         </div>
@@ -432,26 +452,26 @@
                     <section class="panel download-history">
                         <div class="history-header">
                             <div>
-                                <h2 class="history-title">{{t('history.heading')}}</h2>
+                                <h2 class="history-title"><span class="media-tile" aria-hidden="true"></span>{{t('history.heading')}}</h2>
                                 <p id="history-result-count" class="history-subtitle">{{t('history.download_count', count=0)}}</p>
                             </div>
                             <div class="history-actions">
                                 <button id="history-insights-toggle" type="button" class="history-insights-toggle"
                                         title="{{t('history.insights_open_title')}}" aria-label="{{t('history.insights_open_title')}}" aria-expanded="false">
-                                    <span class="glyphicon glyphicon-stats" aria-hidden="true"></span>
+                                    <svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#chart"/></svg>
                                 </button>
                                 <div class="history-view-switch" role="group" aria-label="{{t('history.view_label')}}">
                                     <button id="history-view-list" type="button" class="history-view-btn is-active" data-history-view="list" title="{{t('history.list_title')}}" aria-pressed="true">
-                                        <span class="glyphicon glyphicon-list" aria-hidden="true"></span>
-                                        <span>{{t('history.list')}}</span>
+                                        <svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#list"/></svg>
+                                        <span class="sr-only">{{t('history.list')}}</span>
                                     </button>
                                     <button id="history-view-grid" type="button" class="history-view-btn" data-history-view="grid" title="{{t('history.grid_title')}}" aria-pressed="false">
-                                        <span class="glyphicon glyphicon-th-large" aria-hidden="true"></span>
-                                        <span>{{t('history.grid')}}</span>
+                                        <svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#grid"/></svg>
+                                        <span class="sr-only">{{t('history.grid')}}</span>
                                     </button>
                                 </div>
                                 <button id="refresh-history" class="btn btn-default btn-sm history-tool" title="{{t('history.refresh')}}" aria-label="{{t('history.refresh')}}">
-                                    <span class="glyphicon glyphicon-refresh" aria-hidden="true"></span> <span class="tool-label">{{t('history.refresh')}}</span>
+                                    <svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#refresh"/></svg> <span class="tool-label">{{t('history.refresh')}}</span>
                                 </button>
                             </div>
                         </div>
@@ -464,11 +484,11 @@
                                 </select>
                                 <input id="history-search" class="form-control input-sm history-search" type="search" aria-label="{{t('history.search_placeholder')}}" placeholder="{{t('history.search_placeholder')}}">
                                 <button id="history-search-button" class="btn btn-default btn-sm history-search-button" type="button" title="{{t('history.search')}}" aria-label="{{t('history.search')}}">
-                                    <span class="glyphicon glyphicon-search" aria-hidden="true"></span>
+                                    <svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#search"/></svg>
                                 </button>
                             </div>
                             <button id="history-filters-toggle" type="button" class="btn btn-default history-filters-toggle" aria-expanded="false" aria-controls="history-filter-panel">
-                                <span class="glyphicon glyphicon-filter" aria-hidden="true"></span>
+                                <svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#options"/></svg>
                                 {{t('history.filters')}} <span id="history-filter-count"></span>
                             </button>
                             <div id="history-filter-panel" class="history-filter-panel">
@@ -493,21 +513,21 @@
                                 <option value="unknown">{{t('history.unknown')}}</option>
                             </select>
                             <div class="history-type-switch" role="group" aria-label="{{t('history.filter_type_label')}}">
-                                <button type="button" class="history-type-option is-active" data-history-type="all">{{t('history.all')}}</button>
+                                <button type="button" class="history-type-option is-active" data-history-type="all"><svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#layers"/></svg>{{t('history.all')}}</button>
                                 <button type="button" class="history-type-option" data-history-type="video">
-                                    <span class="glyphicon glyphicon-facetime-video" aria-hidden="true"></span><span>{{t('history.video')}}</span>
+                                    <svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#video"/></svg><span>{{t('history.video')}}</span>
                                 </button>
                                 <button type="button" class="history-type-option" data-history-type="audio">
-                                    <span class="glyphicon glyphicon-music" aria-hidden="true"></span><span>{{t('history.audio')}}</span>
+                                    <svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#audio"/></svg><span>{{t('history.audio')}}</span>
                                 </button>
                                 <button type="button" class="history-type-option" data-history-type="subtitle">
-                                    <span class="glyphicon glyphicon-subtitles" aria-hidden="true"></span><span>{{t('history.subtitles')}}</span>
+                                    <svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#subtitle"/></svg><span>{{t('history.subtitles')}}</span>
                                 </button>
                                 <button type="button" class="history-type-option" data-history-type="file">
-                                    <span class="glyphicon glyphicon-file" aria-hidden="true"></span><span>{{t('history.files')}}</span>
+                                    <svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#file"/></svg><span>{{t('history.files')}}</span>
                                 </button>
                             </div>
-                            <button id="reset-history-filters" class="btn btn-default btn-sm">{{t('history.reset')}}</button>
+                            <button id="reset-history-filters" class="btn btn-default btn-sm"><svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#refresh"/></svg>{{t('history.reset')}}</button>
                             </div>
                         </div>
                         <section id="subtitle-search-results" aria-label="{{t('search.subtitles')}}" hidden></section>
@@ -543,7 +563,7 @@
                 <aside id="history-detail-drawer" class="detail-drawer detail-is-overview" aria-live="polite"
                        aria-label="{{t('history.insights_title')}}">
                     <div class="detail-empty">
-                        <span class="glyphicon glyphicon-stats" aria-hidden="true"></span>
+                        <svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#chart"/></svg>
                         <h2>{{t('history.insights_title')}}</h2>
                         <p>{{t('history.insights_scope')}}</p>
                     </div>
@@ -579,13 +599,14 @@
     window.YDLNAS_I18N = {{!translations_json}};
     window.YDLNAS_SHARED_URL = {{!shared_url_json}};
 </script>
-<script src="/youtube-dl/static/logical_js/media-ui.js?v={{app_version}}"></script>
+<script src="/youtube-dl/static/logical_js/banner-photo.js?v={{app_version}}"></script>
+<script src="/youtube-dl/static/logical_js/media-ui.js?v={{app_version}}-walk"></script>
 % if page == 'downloads':
 <script src="/youtube-dl/static/logical_js/download-profile.js?v={{app_version}}"></script>
 <script src="/youtube-dl/static/logical_js/bookmarklet.js?v={{app_version}}"></script>
 <script src="/youtube-dl/static/logical_js/history-insights.js?v={{app_version}}"></script>
 <script src="/youtube-dl/static/logical_js/library-search.js?v={{app_version}}"></script>
-<script src="/youtube-dl/static/logical_js/logic.js?v={{app_version}}"></script>
+<script src="/youtube-dl/static/logical_js/logic.js?v={{app_version}}-walk"></script>
 % else:
 <script src="/youtube-dl/static/logical_js/mcp-clients.js?v={{app_version}}"></script>
 <script src="/youtube-dl/static/logical_js/workspace.js?v={{app_version}}"></script>

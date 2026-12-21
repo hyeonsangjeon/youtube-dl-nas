@@ -20,3 +20,9 @@ downloads/
 *.log
 tmp/
 coverage/
+
+# Keep documentation media and transient CI state out of the runtime image.
+pic/
+docs/
+.ci-test-scratch/
+.ci-runtime-smoke/

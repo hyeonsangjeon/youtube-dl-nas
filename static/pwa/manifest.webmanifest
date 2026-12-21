@@ -6,17 +6,17 @@
   "start_url": "/youtube-dl",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f4f7f9",
-  "theme_color": "#168a92",
+  "background_color": "#fcfaf7",
+  "theme_color": "#00796d",
   "icons": [
     {
-      "src": "/youtube-dl/static/pwa/icon-192.png",
+      "src": "/youtube-dl/static/pwa/icon-192.png?v=26.1221",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "/youtube-dl/static/pwa/icon-512.png",
+      "src": "/youtube-dl/static/pwa/icon-512.png?v=26.1221",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"

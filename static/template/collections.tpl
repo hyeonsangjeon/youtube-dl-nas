@@ -1,10 +1,3 @@
-<!--
-THESIS: A topic is a working library, not another download history.
-OWN-WORLD: Existing teal actions, cool neutral panels, system type, and media controls.
-STORY: Inspect a collection, preview a bounded set of URLs, approve once, follow the batch.
-FIRST VIEWPORT: Purpose and actions above a searchable library; folder and date policy stay visible.
-FORM: A task-first extension of the existing dashboard, not a replacement visual identity.
--->
 <main id="main-content" class="workspace-main" tabindex="-1">
     <div id="workspace-message" class="workspace-message" role="status" aria-live="polite" hidden></div>
     % if collection_id:
@@ -12,7 +5,8 @@ FORM: A task-first extension of the existing dashboard, not a replacement visual
         <span aria-hidden="true">&larr;</span> {{t('collections.back')}}
     </a>
     % end
-    <header class="workspace-heading">
+    <header class="workspace-heading harbor-banner">
+        <div class="harbor-scene" aria-hidden="true"></div>
         <div>
             <h2 id="collections-heading">{{t('collections.heading')}}</h2>
             <p id="collections-description">{{t('collections.description')}}</p>
@@ -21,6 +15,7 @@ FORM: A task-first extension of the existing dashboard, not a replacement visual
             <button id="workspace-refresh" class="workspace-button" type="button">{{t('history.refresh')}}</button>
             <button id="open-batch-composer" class="workspace-button workspace-primary" type="button" aria-controls="batch-composer" aria-expanded="false">{{t('collections.collect_urls')}}</button>
         </div>
+        % include('static/template/banner-photo.tpl')
     </header>
 
     <section id="collection-summary" class="panel collection-summary" hidden>

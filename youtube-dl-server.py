@@ -60,7 +60,7 @@ COLLECTIONS_STATE_FILE = os.path.join(STATE_DIR, "collections.json")
 CONNECTIONS_STATE_FILE = os.path.join(STATE_DIR, "connections.json")
 subtitle_search = SubtitleSearch()
 APP_COOKIES_FILE = os.path.join(STATE_DIR, "yt-dlp-cookies.txt")
-APP_VERSION = os.environ.get("APP_VERSION", "26.1105")
+APP_VERSION = os.environ.get("APP_VERSION", "26.1221")
 API_TOKEN = os.environ.get("YDLNAS_API_TOKEN", "").strip()
 YTDLP_COOKIES_FILE = os.environ.get("YTDLP_COOKIES_FILE", "").strip()
 YTDLP_EXTRA_ARGS = os.environ.get("YTDLP_EXTRA_ARGS", "").strip()
@@ -2909,6 +2909,7 @@ def dl_queue_main():
 
     if is_cookie_authenticated(data):
         refresh_session_cookie(data)
+        response.set_header("Cache-Control", "private, no-store")
         shared_url = ""
         if request.query.get("shared") == "review":
             shared_url = consume_share_review(data)
@@ -2933,6 +2934,7 @@ def render_dashboard_page(page, collection_id=""):
     if not is_cookie_authenticated(data):
         redirect("/?next=" + quote(next_path, safe=""))
     refresh_session_cookie(data)
+    response.set_header("Cache-Control", "private, no-store")
     return render_localized_template(
         "./static/template/index.tpl",
         page=page,
