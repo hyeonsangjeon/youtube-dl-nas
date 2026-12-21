@@ -1,6 +1,11 @@
 ---
 layout: default
 title: youtube-dl NAS Guides
+image:
+  path: /assets/popo-social-day.jpg
+  width: 1280
+  height: 640
+  alt: Popo the red panda holds a yellow video parcel beside the youtube-dl NAS logo in a sunny harbor.
 ---
 
 # youtube-dl NAS Guides
