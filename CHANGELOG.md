@@ -2,6 +2,31 @@
 
 All notable changes to this project are documented here.
 
+## 26.1221 - 2026-12-21
+
+### Added
+
+- Meet Popo, the red panda courier on the new app icon. Popo walks along
+  the pier with download progress and waves once per successful job. Pause
+  the animation or use the device’s reduced-motion setting.
+- Choose the harbor, forest station, rooftop cinema, moon base, or a photo
+  from your device. The browser stores the scene and framing for each account.
+- Follow the device theme or select light or dark mode across sign-in, terms,
+  downloads, collections, and AI connections.
+
+### Changed
+
+- Use bottom navigation, larger controls, and file and photo sheets on phones.
+  The dashboard bundles its fonts and artwork for self-hosted use.
+- Restrict service worker cleanup to this app’s static caches. Recheck the
+  session when returning to a cached dashboard after sign-out.
+- Keep live transfer updates ahead of late status replies and handle browser
+  storage limits without losing completion feedback.
+
+### Upgrading
+
+Keep both existing mounts and environment settings. No data migration is needed.
+
 ## 26.1105 - 2026-11-05
 
 ### Added

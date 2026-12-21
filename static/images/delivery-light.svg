@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 104 90" width="104" height="90">
+  <defs>
+    <linearGradient id="stone">
+      <stop stop-color="#fff0c8"/>
+      <stop offset=".35" stop-color="#fffcf1"/>
+      <stop offset="1" stop-color="#c0c5cd"/>
+    </linearGradient>
+    <linearGradient id="paint">
+      <stop stop-color="#ff9264"/>
+      <stop offset=".35" stop-color="#ff5847"/>
+      <stop offset="1" stop-color="#b12e3f"/>
+    </linearGradient>
+    <path id="pine" d="M0 0q-7 1-4-14L0-26l4 12Q8 0 0 0" fill="#378e77"/>
+  </defs>
+  <g fill="none" stroke-linecap="round">
+    <path stroke="#5abccc" stroke-width="3" opacity=".6" d="M23 75h78M44 80h41"/>
+    <path stroke="white" stroke-width="1.5" d="M9 75h17m7 4h15m31 4h15"/>
+  </g>
+  <use href="#pine" x="49" y="64"/>
+  <use href="#pine" transform="translate(40 65) scale(.66)"/>
+  <path fill="#80bd63" d="M44 62q-3-14 5-24l-1 21zm-7 1q-2-9 3-15l-1 13z"/>
+  <!-- Striped tower -->
+  <path fill="url(#stone)" d="M67 33h14l4 33H63z"/>
+  <path fill="url(#paint)" d="M66 42q8 2 16 0l1.2 10q-9 2-18.4 0z"/>
+  <path fill="#465463" d="M72 65v-7a2.5 2.5 0 0 1 5 0v7zm1-24v-3a1.5 1.5 0 0 1 3 0v3z"/>
+  <path fill="#ffc749" d="M67 20h14v11H67z"/>
+  <circle fill="#fffadc" cx="74" cy="25" r="3.3"/>
+  <path fill="none" stroke="#823f44" stroke-width="1.5" d="M67 21v9m4-9v9m6-9v9m4-9v9m-17 0v-3h20v3"/>
+  <path fill="url(#paint)" d="M62 30h24l-2 4q-10 2-20 0zm2-9q2-7 10-7t10 7z"/>
+  <circle cx="74" cy="13" r="2.3" fill="#e04a39"/>
+  <path fill="none" stroke="#ffd2aa" stroke-linecap="round" stroke-width="1.5" d="M68 18l3-2m-6 16h7"/>
+  <!-- Grassy island -->
+  <path fill="#489b7b" d="M22 74q1-8 10-9 2-9 12-6 8-9 16-1 8 0 11 6 4-5 12-3 13-2 17 13z"/>
+  <path fill="#91c961" d="M24 70q1-6 9-6 3-8 11-5 9-9 16-1 8 0 11 6-9-5-13 1-6-6-13 0-9-1-11 6zm48-4q3-7 11-5 6-1 11 4-13-3-15 3z"/>
+  <path fill="#9d8777" d="M17 75l3-5 9-2 7 4 6-1 4 4zm40 0 6-7 7-1 6 4 7-1 6-4 8 2 5 7z"/>
+  <path fill="#e0c597" d="M17 75l3-5 9-2-4 5zm40 0 6-7 7-1-4 6zm21-2 11-7 5 1-4 5z"/>
+</svg>

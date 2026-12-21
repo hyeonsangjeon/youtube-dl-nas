@@ -306,109 +306,6 @@ body {
 
 }
 
-/* Progress bar styles */
-#progress-container {
-    position: relative;
-    z-index: 5;
-    margin: 20px auto; /* Maintain center alignment with auto */
-    padding: 20px;
-    background: rgba(255, 255, 255, 0.9);
-    border-radius: 10px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-    width: 100%; /* Set to 100% to match parent element width */
-    max-width: none; /* Remove max-width restriction */
-}
-
-.progress {
-    height: 25px;
-    background-color: rgba(255, 255, 255, 0.3);
-    border-radius: 4px;
-    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.1);
-    overflow: hidden;
-}
-
-.progress-bar {
-    background-color: #56ab2f;
-    transition: width 0.6s ease;
-    border-radius: 4px;
-    line-height: 25px;
-    text-align: center;
-    min-width: 120px; /* Minimum width for the text */
-}
-
-.progress-bar-striped {
-    background-image: linear-gradient(45deg, rgba(255, 255, 255, 0.15) 25%, transparent 25%, transparent 50%, rgba(255, 255, 255, 0.15) 50%, rgba(255, 255, 255, 0.15) 75%, transparent 75%, transparent);
-    background-size: 40px 40px;
-}
-
-.progress-bar.active {
-    animation: progress-bar-stripes 2s linear infinite;
-}
-
-@keyframes progress-bar-stripes {
-    from {
-        background-position: 40px 0;
-    }
-    to {
-        background-position: 0 0;
-    }
-}
-
-#progress-text {
-    color: white;
-    font-weight: 500;
-    text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.3);
-    font-size: 11px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 100%;
-}
-
-/* Thumbnail area styles */
-#thumbnail-container {
-    position: relative;
-    z-index: 5;
-    text-align: center;
-    background: rgba(255, 255, 255, 0.9);
-    padding: 20px;
-    border-radius: 10px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-    margin: 20px auto;
-    max-width: 520px;
-}
-
-#video-thumbnail {
-    max-width: 100%;
-    height: auto;
-    border-radius: 8px;
-    margin: 20px auto;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-    transition: transform 0.3s ease;
-}
-
-#video-thumbnail:hover {
-    transform: scale(1.02);
-}
-
-#video-info {
-    margin-top: 15px;
-}
-
-#video-title-display {
-    color: #333;
-    margin: 10px 0 5px 0;
-    font-size: 18px;
-    font-weight: 500;
-}
-
-#video-channel-display {
-    color: #666;
-    margin: 0;
-    font-size: 14px;
-    font-style: italic;
-}
-
 /* Download history area styles */
 .download-history {
     position: relative;
@@ -757,90 +654,6 @@ body {
     flex-wrap: wrap;
     margin-top: 20px;
 }
-
-
-#progress-container {
-    position: relative;
-    z-index: 5;
-    margin: 20px auto;
-    padding: 20px;
-    background: rgba(255, 255, 255, 0.9);
-    border-radius: 10px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-    width: 100%; 
-    max-width: none; 
-}
-
-
-.progress {
-    height: 25px;
-    border-radius: 12px;
-    background-color: #e9ecef;
-    overflow: hidden;
-    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.2);
-}
-
-.progress-bar {
-    height: 100%;
-    border-radius: 12px;
-    background: linear-gradient(45deg, #667eea 0%, #764ba2 100%);
-    transition: width 0.3s ease;
-    position: relative;
-    overflow: hidden;
-}
-
-.progress-bar.active {
-    animation: progress-bar-stripes 2s linear infinite;
-}
-
-@keyframes progress-bar-stripes {
-    from { background-position: 40px 0; }
-    to { background-position: 0 0; }
-}
-
-#progress-text {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    color: white;
-    font-weight: 600;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
-    font-size: 12px;
-}
-
-
-/* 썸네일 컨테이너 */
-#thumbnail-container {
-    position: relative;
-    z-index: 5;
-    text-align: center;
-    padding: 20px;
-    background: rgba(255, 255, 255, 0.9);
-    border-radius: 10px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-}
-
-#video-thumbnail {
-    max-width: 100%;
-    height: auto;
-    border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-}
-
-#video-title-display {
-    margin: 10px 0 5px 0;
-    color: #333;
-    font-size: 16px;
-    font-weight: 600;
-}
-
-#video-channel-display {
-    margin: 0;
-    color: #666;
-    font-size: 14px;
-}
-
 /* 반응형 디자인 */
 @media (max-width: 1200px) {
     .cover-container {
@@ -1178,43 +991,11 @@ a.video-title:hover::after {
     opacity: 1;
 }
 
-/*------------Subtitle language selection styles---------------*/
-#subtitleLanguageContainer {
-    transition: all 0.3s ease-in-out;
-    opacity: 1;
-}
-
-#subtitleLanguageContainer[style*="display: none"] {
-    opacity: 0;
-}
-
-/* 자막 선택 박스 스타일링 */
-#selSubtitleLanguage {
-    background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
-    border: 2px solid #dee2e6;
-    color: #495057;
-    font-weight: 500;
-}
-
-#selSubtitleLanguage:focus {
-    border-color: #667eea;
-    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
-    outline: none;
-}
-
 /* 자막 해상도 태그 스타일 */
 .resolution-subtitle {
     background: linear-gradient(135deg, #17a2b8 0%, #138496 100%);
     color: white;
     font-weight: 600;
-}
-
-/* 모바일 반응형 */
-@media (max-width: 768px) {
-    #selSubtitleLanguage {
-        width: 100px !important;
-        font-size: 12px;
-    }
 }
 
 /* 모달 관련 스타일 - 글자 색상 개선 */
@@ -1919,36 +1700,6 @@ a:hover {
   border: 0;
 }
 
-.download-preview {
-  display: grid;
-  grid-template-columns: 120px minmax(0, 1fr);
-  gap: 14px;
-  align-items: center;
-  margin-top: 16px;
-  padding: 12px;
-  border: 1px solid #e1e7ef;
-  border-radius: 8px;
-  background: #f8fafc;
-}
-
-.download-preview img {
-  width: 120px;
-  aspect-ratio: 16 / 9;
-  object-fit: cover;
-  border-radius: 6px;
-}
-
-.download-preview h4,
-.download-preview p {
-  margin: 0;
-  color: #172033;
-}
-
-.download-preview p {
-  margin-top: 4px;
-  color: #667085;
-}
-
 .activity-panel {
   padding-bottom: 18px;
 }
@@ -2072,31 +1823,6 @@ a:hover {
   margin: 6px 0 0;
   color: #667085;
   font-size: 13px;
-}
-
-.progress-shell {
-  margin-top: 12px;
-  padding: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-.progress {
-  height: 22px;
-  margin: 0;
-  border-radius: 999px;
-  background: #e7edf4;
-  box-shadow: none;
-}
-
-.progress-bar {
-  border-radius: 999px;
-  background: linear-gradient(90deg, #0f7a8a 0%, #22a06b 100%);
-}
-
-#progress-text {
-  font-size: 12px;
-  line-height: 22px;
 }
 
 .queue-section {
@@ -4465,13 +4191,6 @@ a.video-title {
     min-width: 0;
   }
 
-  .download-preview {
-    grid-template-columns: 1fr;
-  }
-
-  .download-preview img {
-    width: 100%;
-  }
 }
 
 body:not(.dashboard-page) {
@@ -4517,7 +4236,6 @@ body:not(.dashboard-page) .site-wrapper-inner {
 .dashboard-page .col-size { width: 8%; min-width: 0; }
 .dashboard-page .col-actions { width: 12%; min-width: 0; }
 .library-title-cell { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.library-file-icon { color: #647e78; flex: 0 0 28px; font-size: 20px; }
 .library-title-cell .title-stack { min-width: 0; flex: 1; }
 .library-title-button { border: 0; background: transparent; padding: 0; width: 100%; text-align: left; color: #243c38; font: inherit; font-weight: 600; cursor: pointer; }
 .library-title-button:hover { color: #0f7a8a; text-decoration: underline; }

@@ -5,8 +5,6 @@
  *
  * @global {boolean} thdYn - Flag indicating if the history has been restored or a download has been completed.
  * @global {WebSocket|null} wsEventBus - WebSocket connection instance used for communication.
- * @global {string} currentVideoTitle - Title of the current video being processed.
- * @global {string} currentChannel - Channel name of the video currently in download.
  * @global {string|null} sessionId - Session identifier, if applicable.
  * @global {number} reconnectAttempts - Number of current WebSocket reconnection attempts.
  * @global {number} maxReconnectAttempts - Maximum allowed WebSocket reconnection attempts.
@@ -46,10 +44,6 @@
  * @param {string} uuid - Unique identifier for the history item.
  * @param {string} [filepath] - Optional file path of the downloaded file.
  * @param {string} [filename] - Optional name of the downloaded file.
- *
- * @function updateProgress
- * @description Updates the progress bar and text in the UI. Resets the UI when progress reaches 100%.
- * @param {number} percentage - The current download progress percentage.
  *
  * @function addMessage
  * @description Displays a notification message on the UI with an appropriate alert style. Supports auto-hiding after a timeout.
@@ -93,8 +87,6 @@
 
 var thdYn = false;
 var wsEventBus = null;
-var currentVideoTitle = '';
-var currentChannel = '';
 var sessionId = null;
 var reconnectAttempts = 0;
 var maxReconnectAttempts = 5;
@@ -162,6 +154,14 @@ $(function () {
     let historyOverviewOpen = false;
     let historyDrawerReturnFocus = null;
     let activeDownload = null;
+    let activityRevision = 0;
+    let statusRequest = 0;
+    const countDelivery = window.YDLNAS_MEDIA_UI.deliveryCounter();
+    const moveCourier = window.YDLNAS_MEDIA_UI.deliveryWalker(
+        document.querySelector('.delivery-position'), document.getElementById('progress-bar')
+    );
+    let deliveryMessageId;
+    let messageSequence = 0;
     let queueCount = 0;
     let queueItems = [];
     let preflightReceipt = null;
@@ -514,8 +514,17 @@ $(function () {
         }
     }
 
+    function cacheHistory(key, value) {
+        try {
+            localStorage.setItem(key, JSON.stringify(value));
+        } catch {
+            // A large library or a private browser can exhaust local storage.
+            // Keep processing the live queue even when the cache is unavailable.
+        }
+    }
+
     function saveHistoryPrefs() {
-        localStorage.setItem('historyPrefs', JSON.stringify(historyPrefs));
+        cacheHistory('historyPrefs', historyPrefs);
     }
 
     function resetHistoryPaging() {
@@ -556,7 +565,7 @@ $(function () {
             downloadHistory: getDownloadHistory(),
             lastUpdate: Date.now()
         };
-        localStorage.setItem('downloadState', JSON.stringify(state));
+        cacheHistory('downloadState', state);
     }
 
     function restoreLocalState() {
@@ -686,22 +695,25 @@ $(function () {
         const resultLabel = filteredItems.length === historyItems.length ?
             translate('history.result_all', { start: rangeStart, end: rangeEnd, total: historyItems.length }) :
             translate('history.result_matching', { start: rangeStart, end: rangeEnd, total: filteredItems.length });
-        $('#history-result-count').text(resultLabel);
+        $('#history-result-count').text(filteredItems.length ? resultLabel : '');
+        $('#clear-history').prop('hidden', historyItems.length === 0);
+
+        function showEmptyLibrary(noMatches) {
+            const content = renderEmptyCard(noMatches);
+            body.html(`<tr><td colspan="${emptyColspan}" class="empty-state">${content}</td></tr>`);
+            cards.html(content);
+            grid.html(content);
+            pager.empty();
+        }
 
         if (historyItems.length === 0) {
-            body.html(`<tr><td colspan="${emptyColspan}" class="empty-state">${escapeHtml(translate('history.no_files'))}<br><small>${escapeHtml(translate('history.no_files_hint'))}</small></td></tr>`);
-            cards.html(renderEmptyCard(translate('history.no_files'), translate('history.no_files_hint')));
-            grid.html(renderEmptyCard(translate('history.no_files'), translate('history.no_files_hint')));
-            pager.empty();
+            showEmptyLibrary(false);
             renderDetailDrawer(null);
             return;
         }
 
         if (filteredItems.length === 0) {
-            body.html(`<tr><td colspan="${emptyColspan}" class="empty-state">${escapeHtml(translate('history.no_matches'))}<br><small>${escapeHtml(translate('history.no_matches_hint'))}</small></td></tr>`);
-            cards.html(renderEmptyCard(translate('history.no_matches'), translate('history.no_matches_hint')));
-            grid.html(renderEmptyCard(translate('history.no_matches'), translate('history.no_matches_hint')));
-            pager.empty();
+            showEmptyLibrary(true);
             const selected = subtitleSearchUI.active() && historyItems.find((item) => item.uuid === selectedHistoryUuid);
             if (selected) {
                 renderDetailDrawer(selected);
@@ -841,7 +853,21 @@ $(function () {
         });
     }
 
+    function libraryIcon(name) {
+        return `<svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#${name}"/></svg>`;
+    }
+
+    function mediaKind(item) {
+        const type = item.download_type || getHistoryType(item.resolution);
+        return ['video', 'audio', 'subtitle'].includes(type) ? type : 'file';
+    }
+
+    function mediaTile(item) {
+        return `<span class="media-tile icon-${mediaKind(item)}" aria-hidden="true"></span>`;
+    }
+
     function renderHistoryRow(item) {
+        const icon = mediaKind(item);
         const safeUuid = escapeAttr(item.uuid);
         const safeTitle = escapeAttr(item.title || translate('common.untitled'));
         const safeChannel = escapeAttr(item.channel || translate('common.unknown'));
@@ -853,20 +879,19 @@ $(function () {
         const dateText = formatTimestamp(item.timestamp);
         const statusText = escapeHtml(getStatusText(item.status));
         const sizeText = formatFileSize(item);
-        const canDownload = item.file_exists && item.uuid;
         const titleElement = `<button type="button" class="video-title library-title-button" data-library-item="${safeUuid}" title="${safeTitle}">${titleText}</button>`;
         const metadataLine = !isMountedFile(item) && item.channel ? `<span class="library-channel">${channelText}</span>` : '';
         const selectedClass = item.uuid === selectedHistoryUuid ? 'is-selected' : '';
 
         return `
             <tr class="history-row ${selectedClass}" data-uuid="${safeUuid}" tabindex="0">
-                <td><div class="library-title-cell"><span class="library-file-icon glyphicon ${getMediaPlaceholderIcon(item.download_type)}" aria-hidden="true"></span><div class="title-stack">${titleElement}${metadataLine}</div></div></td>
+                <td><div class="library-title-cell">${mediaTile(item)}<div class="title-stack">${titleElement}${metadataLine}</div></div></td>
                 <td><span class="download-date" title="${safeTimestamp}">${dateText}</span>${isMountedFile(item) ? `<span class="library-date-kind">${escapeHtml(translate('search.modified'))}</span>` : ''}</td>
                 <td>
-                    <span class="type-tag type-${escapeAttr(item.download_type)}">${typeText}</span>
-                    ${item.resolution && item.resolution !== 'mounted' ? `<span class="resolution-tag ${getResolutionClass(item.resolution)}">${resolutionText}</span>` : ''}
+                    <span class="type-tag type-${icon}">${libraryIcon(icon)}${typeText}</span>
+                    ${item.resolution && item.resolution !== 'mounted' && item.resolution !== icon ? `<span class="resolution-tag ${getResolutionClass(item.resolution)}">${resolutionText}</span>` : ''}
                 </td>
-                <td><span class="${isMountedFile(item) ? 'library-local-status' : 'status-tag ' + getStatusClass(item.status)}">${statusText}</span></td>
+                <td><span class="${isMountedFile(item) ? 'library-local-status' : 'status-tag ' + getStatusClass(item.status)}">${!isMountedFile(item) && item.status === 'completed' ? libraryIcon('check') : ''}${statusText}</span></td>
                 <td><span class="file-size ${item.file_exists ? '' : 'file-missing'}">${sizeText}</span></td>
                 <td class="actions-cell">${renderActionButtons(item, 'row')}</td>
             </tr>
@@ -881,12 +906,13 @@ $(function () {
         const typeText = escapeHtml(getDownloadTypeText(item.download_type || getHistoryType(item.resolution)));
         const statusText = escapeHtml(getStatusText(item.status));
         const metadataSourceLine = renderMetadataSourceLine(item);
-        const resolutionBadge = item.resolution === 'mounted' ? '' :
+        const resolutionBadge = item.resolution === 'mounted' || item.resolution === mediaKind(item) ? '' :
             `<span class="resolution-tag ${getResolutionClass(item.resolution)}">${resolutionText}</span>`;
         const selectedClass = item.uuid === selectedHistoryUuid ? 'is-selected' : '';
 
         return `
             <article class="history-card ${selectedClass}" data-uuid="${safeUuid}" tabindex="0">
+                ${mediaTile(item)}
                 <div class="history-card-main">
                     <div class="history-card-topline">
                         <span class="download-date">${formatTimestamp(item.timestamp)}</span>
@@ -917,7 +943,7 @@ $(function () {
         const durationText = formatDuration(item.duration_seconds);
         const visual = `
             <span class="history-grid-fallback" aria-hidden="true">
-                <span class="glyphicon ${getMediaPlaceholderIcon(item.download_type)}"></span>
+                ${mediaTile(item)}
             </span>
             ${thumbnailUrl ? `<img src="${escapeAttr(thumbnailUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
         `;
@@ -927,7 +953,7 @@ $(function () {
 
         return `
             <article class="history-grid-card ${selectedClass}" data-uuid="${safeUuid}" tabindex="0">
-                <div class="history-grid-media ${thumbnailUrl ? '' : 'history-grid-placeholder'}">
+                <div class="history-grid-media media-${mediaKind(item)} ${thumbnailUrl ? '' : 'history-grid-placeholder'}">
                     ${visual}
                     ${durationBadge}
                     <span class="history-grid-type type-${escapeAttr(item.download_type)}">${typeText}</span>
@@ -996,12 +1022,17 @@ $(function () {
             `${minutes}:${pad2(seconds)}`;
     }
 
-    function renderEmptyCard(title, message) {
+    function renderEmptyCard(noMatches) {
+        const key = noMatches ? 'history.no_matches' : 'history.no_files';
+        const action = noMatches
+            ? `<button type="button" class="empty-reset">${libraryIcon('refresh')}${escapeHtml(translate('history.reset'))}</button>`
+            : `<a href="#url">${libraryIcon('plus')}${escapeHtml(translate('composer.heading'))}</a>`;
         return `
             <div class="history-empty-card">
-                <span class="glyphicon glyphicon-inbox" aria-hidden="true"></span>
-                <strong>${escapeHtml(title)}</strong>
-                <p>${escapeHtml(message)}</p>
+                <span class="media-tile" aria-hidden="true"></span>
+                <strong>${escapeHtml(translate(key))}</strong>
+                <p>${escapeHtml(translate(key + '_hint'))}</p>
+                ${action}
             </div>
         `;
     }
@@ -1096,7 +1127,7 @@ $(function () {
         const transcriptButton = canAnalyzeSubtitle ? `<button type="button" class="action-btn action-transcript" data-uuid="${safeUuid}" title="${escapeAttr(translate('search.read'))}" aria-label="${escapeAttr(translate('search.read'))}"><span class="glyphicon glyphicon-align-left" aria-hidden="true"></span>${isDetail ? `<span>${escapeHtml(translate('search.read'))}</span>` : ''}</button>` : '';
         const downloadButton = item.file_exists ? `
             <a class="action-btn action-download" href="${getDownloadHref(item)}" download title="${escapeAttr(translate('action.download_title'))}">
-                <span class="glyphicon glyphicon-download-alt"></span>${isDetail ? `<span>${escapeHtml(translate('action.download'))}</span>` : ''}
+                ${libraryIcon('download')}${isDetail ? `<span>${escapeHtml(translate('action.download'))}</span>` : ''}
             </a>` : '';
         const fileDeleteTitle = mountedFile ? translate('action.delete_mounted_title') : translate('action.delete_file_title');
         const retryButton = canRetry ? `
@@ -1389,6 +1420,7 @@ $(function () {
                     <span class="glyphicon glyphicon-remove" aria-hidden="true"></span>
                 </button>
                 <div class="detail-heading">
+                    ${mediaTile(item)}
                     <div>
                         <span class="type-tag type-${escapeAttr(item.download_type)}">${typeText}</span>
                         <span class="status-tag ${getStatusClass(item.status)}">${statusText}</span>
@@ -1540,6 +1572,13 @@ $(function () {
         if (resolution === 'compatible-mp4') {
             return translate('composer.compatible_mp4_short');
         }
+        if (/^(vtt|srt)\|/.test(resolution)) {
+            const [format, language] = resolution.split('|');
+            return format.toUpperCase() + ' · ' + language.toUpperCase();
+        }
+        if (/^audio-(m4a|mp3|opus)$/.test(resolution)) {
+            return resolution.slice(6).toUpperCase();
+        }
         return resolution || translate('common.unknown');
     }
 
@@ -1605,49 +1644,54 @@ $(function () {
         return escapeHtml(value);
     }
 
-    function updateProgress(percentage) {
-        console.log("Updating progress to:", percentage);
-        if (activeDownload) {
-            activeDownload.progress = percentage;
-        }
-        $('#progress-bar').css('width', percentage + '%');
-        $('#progress-bar').attr('aria-valuenow', percentage);
+    function renderDelivery(data) {
+        const percent = window.YDLNAS_MEDIA_UI.deliveryProgress(data);
+        $('#progress-container, #activity-transfer, #delivery-motion').prop('hidden', percent === null);
+        const amount = percent ?? 0;
+        $('#progress-bar').attr('aria-valuenow', amount);
+        moveCourier(data && (data.job_id || data.uuid), percent, document.body.classList.contains('delivery-paused'));
+        $('#progress-text').text(Math.round(amount) + '%');
+        if (percent === null) return;
+        $('#activity-speed').prop('hidden', !data.speed).text(data.speed || '');
+        $('#activity-eta').prop('hidden', !data.eta).text(translate('activity.eta', { value: data.eta || '' }));
+    }
 
-        var displayText = Math.round(percentage) + '%';
-        if (currentVideoTitle) {
-            displayText = currentChannel ?
-                translate('activity.by_channel', { progress: Math.round(percentage), title: currentVideoTitle, channel: currentChannel }) :
-                Math.round(percentage) + '% - ' + currentVideoTitle;
-        }
-        $('#progress-text').text(displayText);
-        updateActivityPanel(activeDownload);
+    $('#delivery-motion').on('click', function() {
+        const paused = document.body.classList.toggle('delivery-paused');
+        renderDelivery(activeDownload);
+        const label = translate(paused ? 'activity.play_motion' : 'activity.pause_motion');
+        $(this).attr({title: label, 'aria-label': label});
+    });
 
-        if (percentage >= 100) {
-            setTimeout(function() {
-                $('#progress-container').hide();
-                updateProgress(0);
-                currentVideoTitle = '';
-                currentChannel = '';
-                activeDownload = null;
-                updateActivityPanel(null);
-                setTimeout(function() {
-                    $('#thumbnail-container').hide();
-                }, 2000);
-            }, 3000);
+    // A successful save, not a progress estimate, is the end of a delivery.
+    function showDelivery(item) {
+        if (item.file_exists === false) {
+            addMessage(translate('detail.no_file'), 'warning');
+            return;
         }
+        const count = countDelivery(item);
+        if (!count) return;
+        if (count > 1) {
+            $(`#${deliveryMessageId} .delivery-caption`).text(translate('message.files_completed', { count }));
+            return;
+        }
+        const title = item.title || translate('common.untitled');
+        const displayTitle = title.length > 50 ? title.substring(0, 50) + '…' : title;
+        const caption = translate('message.download_completed', { title: displayTitle });
+        deliveryMessageId = addMessage('', 'success');
+        const panda = $('.delivery-position .delivery-panda').clone().attr('data-state', 'delivered');
+        $(`#${deliveryMessageId}`).addClass('delivery-receipt').attr('role', 'status')
+            .append(panda, $('<span class="delivery-caption">').text(caption));
     }
 
     function applyCurrentDownload(downloadData) {
-        activeDownload = downloadData ? Object.assign({}, activeDownload || {}, downloadData) : null;
-        if (activeDownload) {
-            currentVideoTitle = activeDownload.title || currentVideoTitle || '';
-            currentChannel = activeDownload.channel || currentChannel || '';
-        }
+        activityRevision++;
+        activeDownload = downloadData;
         syncPreflightCountdown();
         updateActivityPanel(activeDownload);
     }
 
-    function applyStatusResponse(response) {
+    function applyStatusResponse(response, revision) {
         if (!response || !response.success) {
             return;
         }
@@ -1655,15 +1699,9 @@ $(function () {
         updateStorageStatus(response.storage || null);
         updateQueueCount(Number(response.queue_count || 0), response.queue || []);
         updatePreflightReceipt(response.preflight_receipt || null);
-        if (response.current_download) {
-            applyCurrentDownload(response.current_download);
-            if (response.current_download.progress !== undefined) {
-                updateProgress(Number(response.current_download.progress || 0));
-            }
-        } else if (!response.is_downloading) {
-            activeDownload = null;
-            syncPreflightCountdown();
-            updateActivityPanel(null);
+        // A live update can overtake an in-flight status request on a slow NAS.
+        if (revision === activityRevision && (response.current_download || !response.is_downloading)) {
+            applyCurrentDownload(response.current_download || null);
         }
     }
 
@@ -1699,13 +1737,17 @@ $(function () {
     }
 
     function fetchStatus() {
+        const request = ++statusRequest;
+        const revision = activityRevision;
         $.ajax({
             method: "GET",
             url: "/youtube-dl/status",
             dataType: "json",
-            success: applyStatusResponse,
+            success: function(response) {
+                if (request === statusRequest) applyStatusResponse(response, revision);
+            },
             error: function() {
-                updateConnectionStatus(translate('connection.unavailable'), 'failed');
+                if (request === statusRequest) updateConnectionStatus(translate('connection.unavailable'), 'failed');
             }
         });
     }
@@ -1937,6 +1979,7 @@ $(function () {
 
     function updateActivityPanel(downloadData) {
         const data = downloadData || null;
+        renderDelivery(data);
         $('.activity-panel').toggleClass('is-idle', !data && queueCount === 0);
         if (!data) {
             $('#activity-title').text(queueCount > 0 ? translate('activity.waiting_queue') : translate('activity.idle'));
@@ -1948,19 +1991,16 @@ $(function () {
             $('#cancel-active').prop('hidden', true).prop('disabled', false);
             $('#activity-thumbnail-image').hide().attr('src', '');
             $('#activity-thumbnail-placeholder').show();
-            $('#activity-transfer').prop('hidden', true);
-            $('#progress-container').hide();
-            $('#progress-bar').css('width', '0%').attr('aria-valuenow', 0);
-            $('#progress-text').text('0%');
             return;
         }
 
         const status = data.status || 'working';
         const preflight = isPreflightStatus(status);
         const remaining = getPreflightRemainingSeconds(data);
-        const title = data.title || currentVideoTitle || translate('activity.preparing');
-        const channel = data.channel || currentChannel || translate('activity.resolving');
+        const title = data.title || translate('activity.preparing');
+        const channel = data.channel || translate('activity.resolving');
         $('#activity-title').text(title);
+        $('#activity-thumbnail-placeholder').attr('class', 'media-tile icon-' + mediaKind(data));
         let activitySummary = translate('activity.in_progress');
         if (preflight && data.preflight_warning === 'metadata_unavailable') {
             activitySummary = translate('activity.metadata_unavailable');
@@ -1996,14 +2036,6 @@ $(function () {
             $('#activity-thumbnail-image').hide().attr('src', '');
             $('#activity-thumbnail-placeholder').show();
         }
-
-        const hasTransferStats = !preflight && Boolean(data.speed || data.eta);
-        $('#activity-transfer').prop('hidden', !hasTransferStats);
-        $('#activity-speed').text(data.speed || '--');
-        $('#activity-eta').text(translate('activity.eta', { value: data.eta || '--' }));
-        if (preflight) {
-            $('#progress-container').hide();
-        }
     }
 
     function addMessage(message, type = 'info', autoHide = true) {
@@ -2011,7 +2043,7 @@ $(function () {
             $("body").prepend('<div id="messages" style="position: fixed; top: 20px; right: 20px; z-index: 9999; max-width: 400px;"></div>');
         }
 
-        const messageId = 'msg-' + Date.now();
+        const messageId = 'msg-' + (++messageSequence);
         const alertClass = type === 'error' ? 'alert-danger' :
                           type === 'warning' ? 'alert-warning' :
                           type === 'success' ? 'alert-success' : 'alert-info';
@@ -2144,10 +2176,12 @@ $(function () {
                 renderHistory();
                 thdYn = true;
                 saveLocalState();
+                const job = completeData.job_id || completeData.uuid;
+                if (activeDownload && job === (activeDownload.job_id || activeDownload.uuid)) {
+                    applyCurrentDownload(null);
+                }
                 fetchStatus();
-
-                const displayTitle = completeData.title && completeData.title.length > 50 ? completeData.title.substring(0, 50) + '...' : completeData.title || translate('common.untitled');
-                addMessage(translate('message.download_completed', { title: displayTitle }), 'success');
+                showDelivery(completeData);
             } catch (e) {
                 console.error("Error parsing complete message:", e, "Raw content:", messageContent);
                 addMessage(translate('message.completion_error'), 'error');
@@ -2158,8 +2192,7 @@ $(function () {
                 upsertHistoryItem(historyData, false);
                 renderHistory();
                 saveLocalState();
-                activeDownload = null;
-                updateActivityPanel(null);
+                applyCurrentDownload(null);
                 fetchStatus();
                 if (historyData.status === 'canceled') {
                     addMessage(translate('message.download_canceled'), 'info');
@@ -2175,27 +2208,6 @@ $(function () {
                 const activeData = JSON.parse(messageContent);
                 console.log("Restoring active download:", activeData);
                 applyCurrentDownload(activeData);
-
-                if (activeData.progress !== undefined) {
-                    updateProgress(activeData.progress);
-                    if (activeData.progress > 0) {
-                        $('#progress-container').show();
-                    }
-                }
-
-                if (activeData.title) {
-                    currentVideoTitle = activeData.title;
-                }
-                if (activeData.channel) {
-                    currentChannel = activeData.channel;
-                }
-
-                if (activeData.thumbnail) {
-                    $('#video-thumbnail').attr('src', activeData.thumbnail);
-                    $('#video-title-display').text(activeData.title || '');
-                    $('#video-channel-display').text(activeData.channel || '');
-                    $('#thumbnail-container').css('display', 'grid');
-                }
 
                 if (activeData.progress > 0 && activeData.progress < 100) {
                     const displayTitle = activeData.title && activeData.title.length > 30 ?
@@ -2224,9 +2236,7 @@ $(function () {
                 const title = existing.title || existing.filename || translate('common.untitled');
                 updatePreflightReceipt(duplicateData);
                 addMessage(translate('message.already_on_nas', { title: title }), 'warning');
-                activeDownload = null;
-                syncPreflightCountdown();
-                updateActivityPanel(null);
+                applyCurrentDownload(null);
                 fetchStatus();
                 fetchHistory({ quiet: true });
             } catch (error) {
@@ -2235,23 +2245,22 @@ $(function () {
             }
 
         } else if (messageType === "[PREFLIGHT_CANCELED]") {
-            activeDownload = null;
-            syncPreflightCountdown();
-            updateActivityPanel(null);
+            applyCurrentDownload(null);
             addMessage(translate('message.preflight_canceled'), 'info');
             fetchStatus();
 
         } else if (messageType === "[PROGRESS]") {
-            const progress = parseFloat(messageContent);
-            updateProgress(progress);
-            if (progress > 0) {
-                $('#progress-container').show();
+            if (activeDownload) {
+                activityRevision++;
+                activeDownload.progress = parseFloat(messageContent);
+                renderDelivery(activeDownload);
             }
 
         } else if (messageType === "[TRANSFER]") {
             try {
                 const stats = JSON.parse(messageContent);
                 if (activeDownload) {
+                    activityRevision++;
                     activeDownload.speed = stats.speed || '';
                     activeDownload.eta = stats.eta || '';
                     updateActivityPanel(activeDownload);
@@ -2298,32 +2307,12 @@ $(function () {
 
             console.log("Message:", message);
 
-        } else if (messageType === "[TITLE]") {
-            const title = messageContent;
-            currentVideoTitle = title;
+        } else if (["[TITLE]", "[CHANNEL]", "[THUMBNAIL]"].includes(messageType)) {
             if (activeDownload) {
-                activeDownload.title = title;
+                activityRevision++;
+                activeDownload[messageType.slice(1, -1).toLowerCase()] = messageContent;
+                updateActivityPanel(activeDownload);
             }
-            $('#video-title-display').text(title);
-            updateActivityPanel(activeDownload);
-
-        } else if (messageType === "[CHANNEL]") {
-            const channel = messageContent;
-            currentChannel = channel;
-            if (activeDownload) {
-                activeDownload.channel = channel;
-            }
-            $('#video-channel-display').text(channel);
-            updateActivityPanel(activeDownload);
-
-        } else if (messageType === "[THUMBNAIL]") {
-            const thumbnail = messageContent;
-            if (activeDownload) {
-                activeDownload.thumbnail = thumbnail;
-            }
-            $('#video-thumbnail').attr('src', thumbnail);
-            $('#thumbnail-container').css('display', 'grid');
-            updateActivityPanel(activeDownload);
         }
     }
 
@@ -2681,8 +2670,6 @@ $(function () {
             contentType: 'application/json',
             success: function(response) {
                 if (response.success) {
-                    $('#progress-container').show();
-                    updateProgress(0);
                     fetchStatus();
                     addMessage(translate('message.retry_submitted'), 'success');
                 } else {
@@ -2800,11 +2787,6 @@ $(function () {
             return false;
         }
 
-        $('#thumbnail-container').hide();
-        $('#video-thumbnail').attr('src', '');
-        $('#video-title-display').text('');
-        $('#video-channel-display').text('');
-
         $.ajax({
             method: "POST",
             url: "/youtube-dl/q",
@@ -2828,10 +2810,6 @@ $(function () {
                     saveDownloadProfile(data.resolution);
                     if ($('#filename-title').val().trim() === data.filename_title) { $('#filename-title').val(''); }
                 }
-                $('#progress-container').show();
-                updateProgress(0);
-                currentVideoTitle = '';
-                currentChannel = '';
                 fetchStatus();
                 addMessage(translate('message.request_submitted'), 'success');
             },
@@ -2987,7 +2965,7 @@ $(function () {
         applyInsightsFilter($(this).data('history-type'), $(this).data('history-status'));
     });
 
-    $(document).on("click", "#reset-history-filters", function() {
+    $(document).on("click", "#reset-history-filters, .empty-reset", function() {
         const currentView = historyPrefs.view || 'list';
         historyPrefs = {
             sort: 'date-desc',

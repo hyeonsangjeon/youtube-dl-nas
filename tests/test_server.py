@@ -58,12 +58,26 @@ def stable_public_source_network(monkeypatch):
 def test_health_and_manifest_are_public(app):
     health = app.get("/health")
     assert health.json["status"] == "ok"
-    assert health.json["version"] == "26.1105"
+    assert health.json["version"] == "26.1221"
     assert health.json["storage"]["state"] in {"ok", "warning", "critical", "unavailable"}
 
     manifest = app.get("/manifest.webmanifest")
     assert manifest.json["share_target"]["action"] == "/youtube-dl/share-target"
     assert manifest.json["share_target"]["method"] == "POST"
+    for icon in manifest.json["icons"]:
+        width, height = map(int, icon["sizes"].split("x"))
+        data = app.get(icon["src"]).body
+        assert data.startswith(b"\x89PNG\r\n\x1a\n")
+        assert int.from_bytes(data[16:20], "big") == width
+        assert int.from_bytes(data[20:24], "big") == height
+
+
+@pytest.mark.parametrize("path", ["/youtube-dl", "/youtube-dl/collections", "/youtube-dl/ai-connect"])
+def test_personalized_dashboard_needs_an_active_session(app, path):
+    app.post("/login", {"id": "tester", "myPw": "secret"}, status=302)
+    assert app.get(path).headers["Cache-Control"] == "private, no-store"
+    app.post("/logout", status=302)
+    assert "/?next=" in app.get(path, status=302).location
 
 
 def test_queue_endpoints_require_login(app):

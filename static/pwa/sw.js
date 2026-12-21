@@ -1,4 +1,5 @@
-const CACHE_NAME = 'youtube-dl-nas-static-26.1012';
+const CACHE_PREFIX = 'youtube-dl-nas-static-';
+const CACHE_NAME = CACHE_PREFIX + '26.1221';
 
 self.addEventListener('install', function(event) {
   event.waitUntil(self.skipWaiting());
@@ -8,7 +9,7 @@ self.addEventListener('activate', function(event) {
   event.waitUntil(
     caches.keys().then(function(keys) {
       return Promise.all(keys.filter(function(key) {
-        return key !== CACHE_NAME;
+        return key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME;
       }).map(function(key) {
         return caches.delete(key);
       }));

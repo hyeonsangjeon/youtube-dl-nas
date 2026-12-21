@@ -1,18 +1,13 @@
-<!--
-THESIS: Connect a client without turning NAS setup into infrastructure work.
-OWN-WORLD: The dashboard's restrained teal, bordered controls, and compact library rows.
-STORY: Name a connection, copy its one-time token, configure a client, revoke it when finished.
-FIRST VIEWPORT: Connection setup on the left; the approval workflow and access boundary on the right.
-FORM: An inline settings workspace within the existing application shell.
--->
 <main id="main-content" class="workspace-main" tabindex="-1">
     <div id="workspace-message" class="workspace-message" role="status" aria-live="polite" hidden></div>
-    <header class="workspace-heading">
+    <header class="workspace-heading harbor-banner">
+        <div class="harbor-scene" aria-hidden="true"></div>
         <div>
             <h2>{{t('connect.heading')}}</h2>
             <p>{{t('connect.description')}}</p>
         </div>
         <span id="mcp-service-status" class="connection-chip status-pending" role="status">{{t('connect.checking')}}</span>
+        % include('static/template/banner-photo.tpl')
     </header>
 
     <div class="connect-layout">

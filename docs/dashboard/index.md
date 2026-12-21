@@ -13,6 +13,31 @@ The authenticated dashboard manages individual video, audio, and subtitle downlo
 
 Use the language selector before sign-in or in the dashboard header to choose English, Korean, Simplified Chinese, or Polish. The app detects a supported browser language on first use, falls back to English, and remembers your selection.
 
+## Day and night
+
+Open **Theme** in the header and choose **Use system setting**, **Light**, or
+**Dark**. The browser remembers this choice across visits. At night, the
+little harbor and Popo’s pier light up. Other scenes and your own photo stay
+as you selected them.
+
+On a phone, the bottom tabs take you to **Downloads**, **Collections**, and
+**AI Connect**. Tap the buttons on a file card to play it, save a copy, or
+open the file details.
+
+## Change the banner
+
+Choose **1 Little harbor** (default), **2 Forest station**, **3 Rooftop cinema**, or **4 Moon base** in the bottom right of the banner. Your choice takes effect immediately across Downloads, Collections, and AI Connect.
+
+To use your own picture, select the camera button, then **Choose photo**. Select a JPEG, PNG, WebP, or AVIF file up to 20 MB. If the picture is cropped, drag the preview or move the slider to frame it, then select **Save changes**.
+
+The browser remembers your selection and crop position for this account. Your photo stays in the browser. Selecting a numbered scene replaces the saved photo. Clearing site data restores the default.
+
+## Download progress
+
+In **Current Activity**, Popo the red panda walks along the pier toward the lighthouse as the download progresses. The panda appears with every banner, including your own photos, and waves once the files are saved. A download that produces several files gets one notification with the file count.
+
+Use **Animation** to pause or resume the motion. The download continues and the percentage stays up to date. If your device requests reduced motion, the panda appears in a still pose.
+
 ## Collections And AI Connect
 
 Release `26.0906` keeps **Downloads**, **Collections**, and **AI Connect** in one
@@ -171,7 +196,7 @@ docker compose pull
 docker compose up -d
 ```
 
-The `latest` and `26.1105` images support `linux/amd64` and `linux/arm64`.
+The `latest` and `26.1221` images support `linux/amd64` and `linux/arm64`.
 Keep both existing mounts. No manual migration is required; existing filenames,
 history dates, and collections are preserved. Tightening private-source policy
 no longer prevents saved collections from loading, while transfers and retries

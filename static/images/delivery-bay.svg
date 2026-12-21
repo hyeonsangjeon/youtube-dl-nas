@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 90" width="560" height="90">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#c5ebfa"/>
+      <stop offset=".68" stop-color="#edf9fb"/>
+      <stop offset="1" stop-color="#fff6d8"/>
+    </linearGradient>
+    <linearGradient id="sea" x2="0" y2="1">
+      <stop stop-color="#b8edf1"/>
+      <stop offset="1" stop-color="#86d9e7"/>
+    </linearGradient>
+    <path id="glint" d="M0-4Q.4-.4 3 0 .4.4 0 4-.4.4-3 0-.4-.4 0-4" fill="white"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h560v61H0z"/>
+  <g fill="white" opacity=".9">
+    <path d="M27 27q2-4 14-4a9 9 0 0 1 13-6 16 16 0 0 1 30 2 9 9 0 0 1 14 4q15 0 17 4z"/>
+    <path d="M245 22q6-4 16-3a9 9 0 0 1 16-2 6 6 0 0 1 9 2q14 0 16 3z"/>
+    <path d="M381 32q3-5 17-5a10 10 0 0 1 15-6 17 17 0 0 1 32 1 11 11 0 0 1 19 5q18 0 21 5z"/>
+    <path d="M487 12q3-3 13-3a9 9 0 0 1 15 0q10 0 12 3z"/>
+  </g>
+  <g fill="none" stroke="#6aa7bb" stroke-width="1.6" stroke-linecap="round">
+    <path d="M162 17q5-1 8 4 3-6 8-6m8-6q4 0 6 3 2-4 6-4m160 14q4 0 6 3 2-4 6-4"/>
+  </g>
+  <!-- Both ridgelines meet their opposite edge at the same height and slope. -->
+  <path fill="#c2e3ed" d="M0 44q28 0 48 7c45 12 73-17 101-17 27 0 33 13 57 13 20 0 29 12 53 14h78c39-13 42-5 69-16 28-11 40 5 69-5 38-16 51 4 85 4v18H0z"/>
+  <path fill="#a8dcd8" d="M0 51c24 0 32 9 57 9 38 0 42-12 73-12 24 0 51-14 72-7s27 17 59 20h85c13-8 31-6 44-10 26-8 33 5 59-1s33-9 54-7c18 2 40 8 57 8v11H0z"/>
+  <path fill="#8dcec6" d="M52 61q25-11 63-6c24 4 40-7 60-2l32 8zm374 0q34-14 59-9t45 9z"/>
+  <path fill="url(#sea)" d="M0 60h560v30H0z"/>
+  <g fill="none" stroke-linecap="round">
+    <path stroke="#68c7d8" stroke-width="2" opacity=".6" d="M55 70h26m74 13h36m80-14h33m-23 4h16m80 4h19m44-10h34m22 13h31"/>
+    <path stroke="white" stroke-width="1.8" opacity=".8" d="M14 78h20m5 0h4m57-13h23m-5 10h9m70-7h16m6 0h4m14 15h21m51-19h25m14 19h14m50-11h26m30 11h12m40-17h22"/>
+  </g>
+  <use href="#glint" x="92" y="77"/>
+  <use href="#glint" x="241" y="64"/>
+  <use href="#glint" x="332" y="75"/>
+  <use href="#glint" x="450" y="78"/>
+  <!-- Sloop -->
+  <path stroke="#739fb5" stroke-width="1.5" d="M286 35v29"/>
+  <path fill="#ff9976" d="M287 35l9 2-9 3z"/>
+  <path fill="#fffefa" d="M284 39q-3 10-17 21l17 1z"/>
+  <path fill="#ffe49b" d="M288 43q9 10 11 16l-11 1z"/>
+  <path fill="#599bab" d="M265 63h39l-6 5h-27z"/>
+  <path stroke="white" stroke-width="2" d="M264 63h41"/>
+</svg>

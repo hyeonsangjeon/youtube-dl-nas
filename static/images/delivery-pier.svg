@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 336 36" width="336" height="36">
+  <defs>
+    <linearGradient id="timber" x2="0" y2="1">
+      <stop stop-color="#ffe4ac"/><stop offset="1" stop-color="#e8a65e"/>
+    </linearGradient>
+    <linearGradient id="oak">
+      <stop stop-color="#975428"/><stop offset=".28" stop-color="#e9a356"/><stop offset="1" stop-color="#8d4527"/>
+    </linearGradient>
+    <g id="post">
+      <rect x="-5" y="8" width="10" height="19" rx="3" fill="url(#oak)"/>
+      <ellipse cy="8" rx="5" ry="2.4" fill="#ffe6aa" stroke="#ba7c44"/>
+      <path d="M-5 13l10 2m-10 1 10 2" fill="none" stroke="#ffefc7" stroke-width="2" stroke-linecap="round"/>
+    </g>
+    <g id="board">
+      <path d="M0 24h28v12H0z" fill="#ae643b"/>
+      <path d="M0 24h28v8H0z" fill="url(#timber)"/>
+      <path d="M28 24v12M9 29h10" stroke="#a0572b" opacity=".48"/>
+      <path d="M2 24.5h24M1 32h26" stroke="#ffe7b2"/>
+      <circle cx="23" cy="28" r=".8" fill="#9f633c"/>
+    </g>
+  </defs>
+  <!-- A low rope, tied well behind the walking surface. -->
+  <path d="M18 14Q60 31 102 14" fill="none" stroke="#b88448" stroke-width="3"/>
+  <path d="M18 13Q60 30 102 13" fill="none" stroke="#fff0c4" stroke-width="2"/>
+  <use href="#post" x="18"/><use href="#post" x="102"/>
+  <path d="M194 25q-5-10 6-4-2-15 7-3 8-8 9 4 6-2 8 3" fill="#56b493"/>
+  <path d="M197 25q-1-6 5-3 2-9 6 0 5-5 11 3" fill="#9cd56c"/>
+  <path d="M208 17v7" stroke="#679e53" stroke-width="1.5"/>
+  <g transform="translate(208 15)">
+    <path d="M-2-1q-1-6 3-2 5-2 3 3 3 4-2 3-5 4-4-1-6-1 0-3" fill="#fffdec"/>
+    <circle r="1.9" fill="#ffb114"/>
+  </g>
+  <g transform="skewX(-19)">
+    <use href="#board" x="0"/><use href="#board" x="28"/><use href="#board" x="56"/>
+    <use href="#board" x="84"/><use href="#board" x="112"/><use href="#board" x="140"/>
+    <use href="#board" x="168"/><use href="#board" x="196"/><use href="#board" x="224"/>
+    <use href="#board" x="252"/><use href="#board" x="280"/><use href="#board" x="308"/>
+    <use href="#board" x="336"/>
+  </g>
+</svg>

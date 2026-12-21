@@ -1,3 +1,5 @@
+![Popo at the youtube-dl NAS harbor](https://raw.githubusercontent.com/hyeonsangjeon/youtube-dl-nas/master/pic/popo-harbor.webp)
+
 # youtube-dl-nas
 
 [![Docker Pulls](https://img.shields.io/docker/pulls/modenaf360/youtube-dl-nas?style=flat-square)](https://hub.docker.com/r/modenaf360/youtube-dl-nas)
@@ -7,17 +9,15 @@
 
 An authenticated, NAS-friendly `yt-dlp` download queue for video, audio, and subtitles. Run it on Synology, another NAS, or any Docker host and manage downloads from a responsive web dashboard.
 
-**Current release:** `26.1105` · **Architectures:** `linux/amd64`, `linux/arm64`
+**Current release:** `26.1221` · **Architectures:** `linux/amd64`, `linux/arm64`
 
-**New in this release:** a full-width library with on-demand details, local
-subtitle-content search with playable timestamps, and revocable read-only AI
-connections with optional collection scope. No LLM API key, database, or companion
-container is required. Keep both volumes when upgrading; existing mobile sharing
-and tokens continue to work.
+**New in this release** — Popo follows the progress of each download and waves when
+the files are saved. Switch between day and night, choose one of four scenes,
+or set a personal photo that stays in your browser. On phones, use the bottom
+tabs to switch between Downloads, Collections, and AI Connect. Keep your existing
+volumes and settings when upgrading.
 
-![youtube-dl-nas dashboard demo](https://raw.githubusercontent.com/hyeonsangjeon/youtube-dl-nas/master/pic/dashboard-demo.gif)
-
-Captured from 26.1012 with synthetic demo media.
+![Popo follows a simulated transfer in the dashboard](https://raw.githubusercontent.com/hyeonsangjeon/youtube-dl-nas/master/pic/popo-queue.gif)
 
 ## Quick Start
 
@@ -110,10 +110,10 @@ download-time memory was measured. See the
 [26.0922 validation record](https://github.com/hyeonsangjeon/youtube-dl-nas/blob/master/docs/mcp/validation-26.0922.md)
 for the previous release's checks and native-client coverage.
 
-26.1105 layout with synthetic media:
+The desktop and mobile dashboards below use sample media.
 
-<img src="https://raw.githubusercontent.com/hyeonsangjeon/youtube-dl-nas/master/pic/library-desktop-26.1105.png" alt="Full-width library with on-demand details" width="72%">
-<img src="https://raw.githubusercontent.com/hyeonsangjeon/youtube-dl-nas/master/pic/library-mobile-26.1105.png" alt="Mobile library and search" width="23%">
+<img src="https://raw.githubusercontent.com/hyeonsangjeon/youtube-dl-nas/master/pic/harbor-desktop.webp" alt="Daytime desktop dashboard" width="72%">
+<img src="https://raw.githubusercontent.com/hyeonsangjeon/youtube-dl-nas/master/pic/harbor-mobile-night.webp" alt="Nighttime mobile dashboard" width="25%">
 
 ## Persistent Paths
 
@@ -174,15 +174,15 @@ Open the [English/Korean mobile setup guide](https://hyeonsangjeon.github.io/you
 | Tag | Use |
 | --- | --- |
 | `latest` | Current verified stable release |
-| `26.1105` | Current pinned release |
-| `26.1029` | Previous release |
+| `26.1221` | Current pinned release |
+| `26.1105` | Previous release |
 | `sha-<commit>` | Immutable build for a specific Git commit |
 | `v0_1` | Historical versioned Docker release from November 2018 |
 
-Both current tags publish OCI manifests for AMD64 and ARM64. Pin `26.1105` when reproducibility matters; use `latest` to follow the current stable release.
+Both current tags publish OCI manifests for AMD64 and ARM64. Pin `26.1221` when reproducibility matters; use `latest` to follow the current stable release.
 
 ```shell
-docker pull modenaf360/youtube-dl-nas:26.1105
+docker pull modenaf360/youtube-dl-nas:26.1221
 ```
 
 ## Health Check
