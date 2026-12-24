@@ -243,7 +243,6 @@ $(function () {
             }
 
             wsEventBus.onmessage = function(evt) {
-                console.log("WebSocket message received: " + evt.data);
                 thdYn = true;
                 messagesTxt(evt.data);
             }
@@ -1644,16 +1643,41 @@ $(function () {
         return escapeHtml(value);
     }
 
+    function setActivityStatus(label) {
+        // Announce phase changes once, not every transfer tick or status poll.
+        const badge = $('#activity-status');
+        if (badge.text() !== label) badge.text(label);
+        return badge;
+    }
+
     function renderDelivery(data) {
-        const percent = window.YDLNAS_MEDIA_UI.deliveryProgress(data);
-        $('#progress-container, #activity-transfer, #delivery-motion').prop('hidden', percent === null);
-        const amount = percent ?? 0;
-        $('#progress-bar').attr('aria-valuenow', amount);
-        moveCourier(data && (data.job_id || data.uuid), percent, document.body.classList.contains('delivery-paused'));
-        $('#progress-text').text(Math.round(amount) + '%');
-        if (percent === null) return;
-        $('#activity-speed').prop('hidden', !data.speed).text(data.speed || '');
-        $('#activity-eta').prop('hidden', !data.eta).text(translate('activity.eta', { value: data.eta || '' }));
+        const info = window.YDLNAS_MEDIA_UI.deliveryReadout(data, appLocale());
+        const job = info && (data.job_id || data.uuid) + ':' + (data.playlist_index || '');
+        $('#progress-container, #delivery-motion').prop('hidden', !info);
+        $('#progress-container').toggleClass('is-indeterminate', !!info?.indeterminate);
+        moveCourier(job, info?.percent ?? null, document.body.classList.contains('delivery-paused'), info?.indeterminate);
+        if (info?.percent == null) $('#progress-bar').removeAttr('aria-valuenow');
+        else $('#progress-bar').attr('aria-valuenow', info.percent);
+        $('#activity-transfer').prop('hidden', !info || !(info.amount || info.bytes || info.speed || info.eta));
+        if (!info) {
+            $('#activity-transfer > span').prop('hidden', true).text('');
+            return;
+        }
+        $('#progress-text').prop('hidden', !info.amount).text(info.amount ? info.amount + '%' : '');
+        $('#activity-bytes').prop('hidden', !info.bytes).text(info.bytes);
+        $('#activity-speed').prop('hidden', !info.speed).text(info.speed);
+        $('#activity-eta').prop('hidden', !info.eta).text(info.eta ? translate('activity.eta', { value: info.eta }) : '');
+
+        setActivityStatus(translate(info.statusKey));
+        const summary = [];
+        if (data.playlist_index) {
+            const position = data.playlist_index + (data.playlist_count ? ' / ' + data.playlist_count : '');
+            summary.push(translate('activity.playlist_item', { position }));
+        }
+        if (info.sizeHint) summary.push(translate(info.sizeHint));
+        const finishing = ['merging', 'saving'].includes(data.phase);
+        $('#activity-summary').text(summary.join(' · ') || translate(finishing ? 'activity.processing' : 'activity.in_progress'));
+        return info;
     }
 
     $('#delivery-motion').on('click', function() {
@@ -1979,13 +2003,13 @@ $(function () {
 
     function updateActivityPanel(downloadData) {
         const data = downloadData || null;
-        renderDelivery(data);
+        const delivery = renderDelivery(data);
         $('.activity-panel').toggleClass('is-idle', !data && queueCount === 0);
         if (!data) {
             $('#activity-title').text(queueCount > 0 ? translate('activity.waiting_queue') : translate('activity.idle'));
             $('#activity-summary').text(queueCount > 0 ? translate('activity.requests_queued') : translate('activity.no_active'));
             $('#activity-channel').text(queueCount > 0 ? translate('activity.worker_hint') : translate('activity.waiting_next'));
-            $('#activity-status').text(queueCount > 0 ? translate('activity.queued') : translate('activity.idle'))
+            setActivityStatus(queueCount > 0 ? translate('activity.queued') : translate('activity.idle'))
                 .removeClass('status-completed status-failed status-pending status-canceled')
                 .addClass('status-pending');
             $('#cancel-active').prop('hidden', true).prop('disabled', false);
@@ -1998,7 +2022,7 @@ $(function () {
         const preflight = isPreflightStatus(status);
         const remaining = getPreflightRemainingSeconds(data);
         const title = data.title || translate('activity.preparing');
-        const channel = data.channel || translate('activity.resolving');
+        const channel = data.channel || (preflight ? translate('activity.resolving') : '');
         $('#activity-title').text(title);
         $('#activity-thumbnail-placeholder').attr('class', 'media-tile icon-' + mediaKind(data));
         let activitySummary = translate('activity.in_progress');
@@ -2015,9 +2039,12 @@ $(function () {
         } else if (status === 'extracting_info') {
             activitySummary = translate('activity.getting_info');
         }
-        $('#activity-summary').text(activitySummary);
+        if (!delivery) {
+            $('#activity-summary').text(activitySummary);
+            setActivityStatus(getStatusText(status));
+        }
         $('#activity-channel').text(channel);
-        $('#activity-status').text(getStatusText(status))
+        $('#activity-status')
             .removeClass('status-completed status-failed status-pending status-canceled')
             .addClass(getStatusClass(status));
         $('#cancel-active')
@@ -2107,8 +2134,6 @@ $(function () {
     }
 
     function messagesTxt(msg) {
-        console.log("Processing message:", msg);
-
         const firstCommaIndex = msg.indexOf(',');
         if (firstCommaIndex === -1) {
             console.log("Invalid message format:", msg);
@@ -2117,9 +2142,6 @@ $(function () {
 
         const messageType = msg.substring(0, firstCommaIndex);
         const messageContent = msg.substring(firstCommaIndex + 1).trim();
-
-        console.log("Message type:", messageType);
-        console.log("Message content:", messageContent);
 
         if (messageType === "[RESTORE_HISTORY]") {
             try {
@@ -2209,10 +2231,11 @@ $(function () {
                 console.log("Restoring active download:", activeData);
                 applyCurrentDownload(activeData);
 
-                if (activeData.progress > 0 && activeData.progress < 100) {
+                const info = window.YDLNAS_MEDIA_UI.deliveryReadout(activeData, appLocale());
+                if (info?.percent > 0 && activeData.progress < 100) {
                     const displayTitle = activeData.title && activeData.title.length > 30 ?
                                        activeData.title.substring(0, 30) + '...' : activeData.title;
-                    addMessage(translate('message.resuming', { title: displayTitle, progress: Math.round(activeData.progress) }), 'info');
+                    addMessage(translate('message.resuming', { title: displayTitle, progress: info.amount }), 'info');
                 }
             } catch (e) {
                 console.error("Error parsing active download data:", e);
@@ -2250,7 +2273,9 @@ $(function () {
             fetchStatus();
 
         } else if (messageType === "[PROGRESS]") {
-            if (activeDownload) {
+            // Older servers send the percentage separately. A structured
+            // transfer must update the phase, amount and percentage together.
+            if (activeDownload && activeDownload.progress_indeterminate === undefined) {
                 activityRevision++;
                 activeDownload.progress = parseFloat(messageContent);
                 renderDelivery(activeDownload);
@@ -2258,12 +2283,14 @@ $(function () {
 
         } else if (messageType === "[TRANSFER]") {
             try {
-                const stats = JSON.parse(messageContent);
-                if (activeDownload) {
+                const next = window.YDLNAS_MEDIA_UI.mergeTransfer(activeDownload, JSON.parse(messageContent));
+                if (!next) return;
+                if (next.status !== activeDownload.status) {
+                    applyCurrentDownload(next);
+                } else {
                     activityRevision++;
-                    activeDownload.speed = stats.speed || '';
-                    activeDownload.eta = stats.eta || '';
-                    updateActivityPanel(activeDownload);
+                    activeDownload = next;
+                    renderDelivery(next);
                 }
             } catch (error) {
                 console.error('Error parsing transfer statistics:', error);

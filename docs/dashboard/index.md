@@ -36,6 +36,12 @@ The browser remembers your selection and crop position for this account. Your ph
 
 In **Current Activity**, Popo the red panda walks along the pier toward the lighthouse as the download progresses. The panda appears with every banner, including your own photos, and waves once the files are saved. A download that produces several files gets one notification with the file count.
 
+The dashboard combines video and audio bytes for each item. An ≈ marks an
+estimated size or percentage. If the total is unknown, the striped bar shows
+activity without a percentage or ETA. If only the current track has a known
+size, the panel labels the byte counts for that track. Progress stays below
+100% while FFmpeg merges the tracks and the app saves the file and history.
+
 Use **Animation** to pause or resume the motion. The download continues and the percentage stays up to date. If your device requests reduced motion, the panda appears in a still pose.
 
 ## Collections And AI Connect
@@ -196,7 +202,7 @@ docker compose pull
 docker compose up -d
 ```
 
-The `latest` and `26.1221` images support `linux/amd64` and `linux/arm64`.
+The `latest` and `26.1224` images support `linux/amd64` and `linux/arm64`.
 Keep both existing mounts. No manual migration is required; existing filenames,
 history dates, and collections are preserved. Tightening private-source policy
 no longer prevents saved collections from loading, while transfers and retries

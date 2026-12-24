@@ -24,6 +24,7 @@
   pointer-events: none;
 }
 #progress-container .progress {
+  position: relative;
   height: 8px;
   margin: 0;
   border-radius: 0;
@@ -38,13 +39,28 @@
   border-radius: 0 8px 8px 0;
   transition: none;
 }
+#progress-container.is-indeterminate #progress-bar { opacity: 0; }
+#progress-container.is-indeterminate .progress::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(45deg, #008d82 25%, transparent 25% 50%, #008d82 50% 75%, transparent 75%) 0 0 / 24px 24px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.delivery-paused) #progress-container.is-indeterminate .progress::before {
+    animation: delivery-stream 1.1s linear infinite;
+  }
+}
+@keyframes delivery-stream { to { background-position: 24px 0; } }
 #progress-text {
   color: var(--ink);
   font-size: 15px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
-.activity-transfer { flex-wrap: wrap; gap: 4px 12px; }
+.activity-transfer { flex-wrap: wrap; gap: 4px 12px; font-variant-numeric: tabular-nums; }
+.activity-title-actions { flex-shrink: 0; max-width: 100%; }
+#activity-status { text-transform: none; white-space: normal; line-height: 1.3; overflow-wrap: anywhere; }
 .activity-heading { display: flex; align-items: center; flex-wrap: wrap; column-gap: 12px; }
 .activity-heading #activity-summary { flex-basis: 100%; }
 #delivery-motion:not([hidden]) {

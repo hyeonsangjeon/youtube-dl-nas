@@ -1,6 +1,6 @@
 ---
 layout: harbor
-release: "26.1221"
+release: "26.1224"
 title: youtube-dl NAS Guides
 image:
   path: /assets/popo-social-day.jpg
