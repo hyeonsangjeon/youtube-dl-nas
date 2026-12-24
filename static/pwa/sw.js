@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'youtube-dl-nas-static-';
-const CACHE_NAME = CACHE_PREFIX + '26.1221';
+const CACHE_NAME = CACHE_PREFIX + '26.1224';
 
 self.addEventListener('install', function(event) {
   event.waitUntil(self.skipWaiting());

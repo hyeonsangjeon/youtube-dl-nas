@@ -64,18 +64,17 @@ upgrade timing, replace `latest` in `compose.yaml` with a tag from the
 [release page](https://github.com/hyeonsangjeon/youtube-dl-nas/releases) and
 run the same pull and up commands. Keep both persistent mounts unchanged.
 
-### Upgrading To 26.1221
+### Upgrading To 26.1224
 
-From 26.1105, keep your environment and both mounts. There is no storage
-migration. Collections, sharing shortcuts and existing access tokens keep their
-settings. The interface now follows your device theme on first use. Banner
-photos, framing and theme preferences stay in the browser on that device.
+From 26.1221, keep both mounts, your environment and your sharing shortcuts.
+No data migration is needed. Let active downloads finish before replacing the
+container.
 
-After recreating the container, check `/health` for version `26.1221`, sign in,
-and confirm your library count. Switch to a different banner and reload to
-verify that the browser retained it. If an installed app still shows the old
-layout, close all its windows and reopen it. Clearing site data also removes
-your saved photo. See the [dashboard guide](../dashboard/) for details.
+After recreating the container, check `/health` for version `26.1224`, sign in
+and confirm your library count. Start a download and check the
+[activity panel](../dashboard/#download-progress). If an installed app still
+shows the old layout, close all its windows and reopen it. Clearing site data
+also removes your saved photo.
 
 If health or stored state fails validation, stop the new container and recreate
 the previous pinned image with the same mounts and settings. Keep a pre-upgrade

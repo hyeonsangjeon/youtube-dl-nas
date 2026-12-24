@@ -33,6 +33,7 @@ from i18n import (
 )
 from login_throttle import LoginThrottle
 from queue_runtime import QueueRuntime
+from transfer_progress import PROGRESS_ARGS, PROGRESS_PLAN, PROGRESS_PREFIX, TransferProgress
 from webhooks import WebhookNotifier
 from library_search import SubtitleSearch, media_files
 import os
@@ -60,7 +61,7 @@ COLLECTIONS_STATE_FILE = os.path.join(STATE_DIR, "collections.json")
 CONNECTIONS_STATE_FILE = os.path.join(STATE_DIR, "connections.json")
 subtitle_search = SubtitleSearch()
 APP_COOKIES_FILE = os.path.join(STATE_DIR, "yt-dlp-cookies.txt")
-APP_VERSION = os.environ.get("APP_VERSION", "26.1221")
+APP_VERSION = os.environ.get("APP_VERSION", "26.1224")
 API_TOKEN = os.environ.get("YDLNAS_API_TOKEN", "").strip()
 YTDLP_COOKIES_FILE = os.environ.get("YTDLP_COOKIES_FILE", "").strip()
 YTDLP_EXTRA_ARGS = os.environ.get("YTDLP_EXTRA_ARGS", "").strip()
@@ -2541,31 +2542,27 @@ class GlobalDownloadManager:
             self.current_download['progress'] = progress
             self.broadcast_to_all_clients(f"[PROGRESS], {progress}")
     
-    def update_status(self, status):
-        """Update status"""
-        if self.current_download:
-            self.current_download['status'] = status
-            self.broadcast_to_all_clients(
-                f"[ACTIVE_UPDATED], {json.dumps(self.current_download, ensure_ascii=False)}"
-            )
-
     def update_current_download(self, **updates):
-        if not self.current_download:
-            return
-        self.current_download.update(updates)
-        self.broadcast_to_all_clients(
-            f"[ACTIVE_UPDATED], {json.dumps(self.current_download, ensure_ascii=False)}"
-        )
+        with self.process_lock:
+            if not self.current_download or self.current_download.get("status") == "canceling":
+                return
+            self.current_download.update(updates)
+            snapshot = self.current_download.copy()
+        self.broadcast_to_all_clients(f"[ACTIVE_UPDATED], {json.dumps(snapshot, ensure_ascii=False)}")
 
-    def update_transfer_stats(self, speed, eta):
-        """Update live transfer statistics and broadcast them to dashboard clients."""
-        if not self.current_download:
-            return
-        self.current_download['speed'] = speed or ''
-        self.current_download['eta'] = eta or ''
-        stats = {"speed": speed or "", "eta": eta or ""}
-        self.broadcast_to_all_clients(f"[TRANSFER], {json.dumps(stats)}")
-    
+    def update_transfer_stats(self, job_id, stats):
+        """Publish the same snapshot to live, reconnecting and polling clients."""
+        with self.process_lock:
+            current = self.current_download
+            if not current or current.get("job_id") != job_id or current.get("status") == "canceling":
+                return
+            changed = current.get("progress") != stats["progress"]
+            current.update(stats)
+        payload = {"job_id": job_id, **stats}
+        self.broadcast_to_all_clients(f"[TRANSFER], {json.dumps(payload)}")
+        if changed and not stats["progress_indeterminate"]:
+            self.broadcast_to_all_clients(f"[PROGRESS], {stats['progress']}")
+
     def send_message(self, message):
         """Send a message to all clients"""
         self.broadcast_to_all_clients(f"[MSG], {message}")
@@ -2631,6 +2628,11 @@ class GlobalDownloadManager:
             history_item.setdefault('uuid', str(uuid.uuid4()))
             history_item.setdefault('timestamp', datetime.now().isoformat())
             history_item = normalize_history_item(history_item)
+            # A zero exit code alone (e.g. no subtitles found) is not a saved file.
+            if history_item["status"] == "completed" and not history_item["file_exists"]:
+                history_item.update(status="failed", failure_code="unknown", progress=0)
+            elif history_item["status"] == "missing":
+                history_item["progress"] = 0
 
             existing_index = self._matching_history_index(history_item)
             if existing_index is not None:
@@ -2643,6 +2645,12 @@ class GlobalDownloadManager:
             completed.append(history_item)
 
         self.save_history()
+        if (
+            completed and self.current_download
+            and self.current_download.get("job_id") == completed[0].get("job_id")
+            and all(item["status"] == "completed" and item["file_exists"] for item in completed)
+        ):
+            self.update_progress(100)
         self.reset_active_runtime()
         for history_item in completed:
             complete_data = normalize_history_item(history_item)
@@ -4098,7 +4106,7 @@ def build_youtube_dl_cmd(item):
         cmd.extend(["-f", "bestaudio[ext=m4a]/bestaudio/best", "-x", "--audio-format", "mp3"])
     elif resolution == "audio-opus":
         cmd.extend(["-f", "bestaudio[acodec^=opus]/bestaudio/best", "-x", "--audio-format", "opus"])
-    elif re.match(r"(vtt|srt)", resolution):
+    elif SUBTITLE_PATTERN.fullmatch(resolution):
         sub_format, sub_lang = resolution.split('|', 1)
         cmd.extend(["--write-auto-subs", "--sub-langs", sub_lang, "--sub-format", sub_format, "--skip-download"])
     else:
@@ -4110,10 +4118,12 @@ def build_youtube_dl_cmd(item):
         )
         cmd.extend(["-f", format_selector, "--merge-output-format", "mp4"])
 
-    if not re.match(r"(vtt|srt)", resolution):
+    if not SUBTITLE_PATTERN.fullmatch(resolution):
         if job["write_thumbnail"]:
             cmd.extend(["--write-thumbnail", "--convert-thumbnails", "jpg"])
         cmd.extend(["--print", f"after_move:{YTDLP_ITEM_PREFIX}{YTDLP_ITEM_TEMPLATE}"])
+        cmd.extend(["--print", PROGRESS_PLAN])
+    cmd.extend(PROGRESS_ARGS)
     cmd.append(job["url"])
     return cmd
 
@@ -4208,7 +4218,7 @@ def download(item):
     media_id = ""
     extractor = ""
     upload_date = None
-    current_progress = 5
+    transfer = TransferProgress(resolution)
     final_filepath = None
     filename = None
     completed_outputs = []
@@ -4238,7 +4248,7 @@ def download(item):
             'filename_style': job["filename_style"],
             'filename_title': job["filename_title"],
             'filename_date': job["filename_date"],
-            'progress': current_progress,
+            'progress': transfer.state['progress'],
             'source': job["source"],
             'restored': job["restored"],
             'playlist_mode': job["playlist_mode"],
@@ -4268,8 +4278,9 @@ def download(item):
             'write_thumbnail': job["write_thumbnail"],
             'section_mode': job["section_mode"],
             'section_start': job["section_start"],
+            **transfer.state,
             'status': 'checking',
-            'progress': 0,
+            'phase': '',
             'title': video_title,
             'channel': channel_name,
             'thumbnail': thumbnail_url,
@@ -4279,8 +4290,6 @@ def download(item):
             'preflight_started_at': job["preflight_started_at"],
             'preflight_ready_at': job["preflight_ready_at"],
             'preflight_warning': job["preflight_warning"],
-            'speed': '',
-            'eta': '',
             'start_time': time.time()
         }
         
@@ -4391,9 +4400,8 @@ def download(item):
             display_info = f"{video_title} by {channel_name}"
             
         job = update_active_queue_job(job, state="downloading") or job
-        download_manager.update_status('downloading')
+        download_manager.update_current_download(**transfer.state)
         download_manager.send_message(f"[Started] downloading {display_info} resolution below {resolution}")
-        download_manager.update_progress(5)
         
         cmd = build_youtube_dl_cmd(job)
         prepare_transfer_directory(job)
@@ -4409,32 +4417,37 @@ def download(item):
         )
         download_manager.attach_process(download_uuid, process)
 
-        dn_type = download_info.get('resolution')
-        
         # Read yt-dlp output
         while True:
             line = process.stdout.readline()
             if not line and process.poll() is not None:
                 break
             if line:
+                plain_line = ANSI_ESCAPE_PATTERN.sub('', line).strip()
+                if plain_line.startswith(PROGRESS_PREFIX):
+                    stats = transfer.consume(plain_line)
+                    if stats:
+                        download_manager.update_transfer_stats(download_uuid, stats)
+                    continue
+
                 safe_line = sanitize_diagnostic_text(line)
                 if safe_line:
                     failure_diagnostics.append(safe_line)
                     print(f"yt-dlp output: {safe_line}")
 
-                plain_line = ANSI_ESCAPE_PATTERN.sub('', line)
-                transfer_match = re.search(r'\bat\s+([^\s]+/s)\s+ETA\s+([0-9:]+)', plain_line)
-                if transfer_match:
-                    download_manager.update_transfer_stats(transfer_match.group(1), transfer_match.group(2))
-
                 # Capture every final output so playlist jobs create one history row per file.
-                if re.match(r"(vtt|srt)",dn_type):
+                if SUBTITLE_PATTERN.fullmatch(resolution):
                     exec_match = re.search(
                         r"\[(?:info|download)\] (?:Writing video subtitles to|Destination):\s+(.+?\.(?:srt|vtt))(?:\s|$)",
                         line,
                     )
                     if exec_match:
                         subtitle_path = exec_match.group(1)
+                        # --skip-download has no after_move marker. MoveFiles
+                        # relocates the subtitle from our temp directory to home.
+                        directory, name = os.path.split(subtitle_path)
+                        if os.path.basename(directory) == ".incomplete":
+                            subtitle_path = os.path.join(os.path.dirname(directory), name)
                         if subtitle_path not in subtitle_paths:
                             subtitle_paths.append(subtitle_path)
                         filename = os.path.basename(subtitle_path)
@@ -4447,32 +4460,7 @@ def download(item):
                         final_filepath = output_info.get("filepath") or output_info.get("_filename") or final_filepath
                         filename = os.path.basename(final_filepath) if final_filepath else filename
                         print("Captured completed output marker")
-                
 
-                # Download start detection
-                if "[download] Destination:" in line and ".incomplete/" in line:
-                    download_manager.update_status('downloading_file')
-                    download_manager.send_message("Downloading...")
-
-                # Progress extraction
-                progress_match = re.search(r'\[download\]\s+(\d+(?:\.\d+)?)%', line)
-                if progress_match:
-                    try:
-                        raw_progress = float(progress_match.group(1))
-                        adjusted_progress = 5 + (raw_progress * 0.90)
-                        
-                        if abs(adjusted_progress - current_progress) >= 1:
-                            current_progress = adjusted_progress
-                            download_manager.update_progress(adjusted_progress)
-                    except Exception as e:
-                        print(f"Progress parsing error: {sanitize_diagnostic_text(e)}")
-
-                # Merge process detection
-                if "[Merger] Merging formats" in line:
-                    download_manager.update_status('merging')
-                    download_manager.send_message("Merging files...")
-                    download_manager.update_progress(95)
-        
         return_code = process.poll()
         download_manager.detach_process(download_uuid, process)
         print(f"Process finished with return code: {return_code}")
@@ -4490,9 +4478,6 @@ def download(item):
             if job["date_policy"] is not None and not completed_outputs and not subtitle_paths:
                 download_manager.complete_download(terminal_history_item("skipped", "date_policy_filtered"))
                 return
-            download_manager.update_status('completed')
-            download_manager.send_message(f"[Finished] downloading {display_info} completed")
-            download_manager.update_progress(100)
             fallback = {
                 "filepath": final_filepath,
                 "filename": filename,
@@ -4504,7 +4489,7 @@ def download(item):
                 "extractor": extractor,
                 "upload_date": upload_date,
             }
-            if re.match(r"(vtt|srt)", resolution):
+            if SUBTITLE_PATTERN.fullmatch(resolution):
                 completed_outputs = [{"filepath": path} for path in subtitle_paths]
             if not completed_outputs:
                 completed_outputs = [{}]
@@ -4518,7 +4503,9 @@ def download(item):
                 )
                 for index, output_info in enumerate(completed_outputs)
             ]
-            download_manager.complete_downloads(completion_items)
+            saved = download_manager.complete_downloads(completion_items)
+            if saved and all(item["status"] == "completed" for item in saved):
+                download_manager.send_message(f"[Finished] downloading {display_info} completed")
         else:
             failure_code = classify_download_failure(failure_diagnostics)
             download_manager.send_message(f"[Finished] downloading failed {display_info}")

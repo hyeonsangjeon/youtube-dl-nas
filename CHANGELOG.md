@@ -2,6 +2,26 @@
 
 All notable changes to this project are documented here.
 
+## 26.1224 - 2026-12-24
+
+### Fixed
+
+- Downloads could stay at 5% until the file was saved. The dashboard now
+  reads live byte counts, speed and estimated time remaining from yt-dlp.
+  Refreshing the page restores the current transfer.
+- Video and audio share one progress bar when both sizes are known. An ≈
+  marks estimates. When the total is unknown, the dashboard shows the
+  current transfer and bytes received without a percentage or ETA.
+- The dashboard distinguishes downloading, merging and saving. Progress
+  stays below 100% until the output exists and its history is saved.
+- Subtitle history now points to the saved file after yt-dlp moves it out
+  of the temporary download directory.
+
+### Upgrading
+
+Replace the application container and keep both existing mounts and all
+settings. No new dependencies, data migration or shortcut updates are needed.
+
 ## 26.1221 - 2026-12-21
 
 ### Added

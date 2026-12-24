@@ -13,12 +13,12 @@
         });
     }
 
-    function formatBytes(sizeValue, locale) {
+    function formatBytes(sizeValue, locale, binary = false) {
         const size = Number(sizeValue || 0);
         if (!Number.isFinite(size) || size <= 0) {
             return '0 B';
         }
-        const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+        const units = binary ? ['B', 'KiB', 'MiB', 'GiB', 'TiB'] : ['B', 'KB', 'MB', 'GB', 'TB'];
         let value = size;
         let unit = 0;
         while (value >= 1024 && unit < units.length - 1) {
@@ -27,8 +27,8 @@
         }
         const precision = value >= 10 || unit === 0 ? 0 : 1;
         return new Intl.NumberFormat(locale || 'en', {
-            minimumFractionDigits: precision,
-            maximumFractionDigits: precision
+            minimumFractionDigits: binary ? 0 : precision,
+            maximumFractionDigits: binary ? 2 : precision
         }).format(value) + ' ' + units[unit];
     }
 
@@ -124,6 +124,46 @@
         return Number.isFinite(number) ? Math.max(0, Math.min(100, number)) : 0;
     }
 
+    function mergeTransfer(active, stats) {
+        if (!active || !stats || active.status === 'canceling') return null;
+        if (stats.job_id && stats.job_id !== (active.job_id || active.uuid)) return null;
+        return { ...active, ...stats };
+    }
+
+    function deliveryReadout(data, locale) {
+        const progress = deliveryProgress(data);
+        if (progress === null) return null;
+        const phase = data.phase || data.status;
+        const statusKey = {
+            video: 'activity.downloading_video',
+            audio: 'activity.downloading_audio',
+            subtitle: 'activity.downloading_subtitle',
+            merging: 'history.status_merging',
+            processing: 'activity.processing',
+            saving: 'activity.saving'
+        }[phase] || 'history.status_downloading';
+        const finishing = ['merging', 'processing', 'saving'].includes(phase);
+        const partial = data.progress_scope === 'transfer';
+        // A known size for just one stream isn't a percentage of the whole item.
+        const indeterminate = partial || !!data.progress_indeterminate;
+        const percent = indeterminate ? null : Math.min(99, progress);
+        const approximate = data.total_is_estimate ? '≈' : '';
+        const amount = percent === null ? '' : approximate +
+            percent.toLocaleString(locale || 'en', {maximumFractionDigits: 1});
+        let bytes = '';
+        if (Number.isFinite(data.downloaded_bytes)) {
+            bytes = formatBytes(data.downloaded_bytes, locale, true);
+            if (data.total_bytes > 0) bytes += ' / ' + approximate + formatBytes(data.total_bytes, locale, true);
+        }
+        return {
+            statusKey, indeterminate, percent, amount, bytes,
+            sizeHint: !finishing && bytes && indeterminate ?
+                (partial && data.total_bytes > 0 ? 'activity.stream_size' : 'activity.total_unknown') : '',
+            speed: finishing ? '' : data.speed || '',
+            eta: finishing ? '' : data.eta || ''
+        };
+    }
+
     // Filter the courier's position twice. The first pass softens bursts from
     // the downloader, the second carries the current pace into the next update.
     // The progress fill travels with the courier. Readouts stay exact.
@@ -183,9 +223,14 @@
         });
         if (reduced.addEventListener) reduced.addEventListener('change', settle);
         else reduced.addListener(settle);
-        return function move(jobId, percent, paused) {
+        return function move(jobId, percent, paused, indeterminate = false) {
             const newJob = job !== jobId;
             job = jobId;
+            // Keep the last reliable position while the total is unknown.
+            if (indeterminate && !newJob) {
+                if (paused) settle();
+                return;
+            }
             target = percent ?? 0;
             // A new track or playlist entry can restart progress under the
             // same job ID. Start there without walking backwards.
@@ -218,5 +263,5 @@
     }
 
     return { escapeHtml, formatBytes, safeThumbnailUrl, fileHref, openPreview, closePreview, trapFocus,
-        deliveryProgress, deliveryWalker, deliveryCounter };
+        deliveryProgress, deliveryReadout, mergeTransfer, deliveryWalker, deliveryCounter };
 });

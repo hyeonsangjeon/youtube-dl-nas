@@ -27,8 +27,9 @@ Run a private `yt-dlp` queue in one Docker container. Start a download, close
 your browser, and come back to watch the file or search its subtitles. The
 queue, history, and files stay on your server.
 
-**[26.1221 · December 21, 2026](CHANGELOG.md#261221---2026-12-21)** introduces
-Popo, four illustrated scenes, a night theme, and bottom navigation on phones.
+**[26.1224 · December 24, 2026](CHANGELOG.md#261224---2026-12-24)** fixes
+downloads that appeared stuck at 5%. Follow Popo as the dashboard shows
+bytes received, speed, time remaining and when the files are merging.
 Keep your existing media and metadata mounts when upgrading.
 
 <p align="center">

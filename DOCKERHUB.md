@@ -9,12 +9,11 @@
 
 An authenticated, NAS-friendly `yt-dlp` download queue for video, audio, and subtitles. Run it on Synology, another NAS, or any Docker host and manage downloads from a responsive web dashboard.
 
-**Current release:** `26.1221` · **Architectures:** `linux/amd64`, `linux/arm64`
+**Current release:** `26.1224` · **Architectures:** `linux/amd64`, `linux/arm64`
 
-**New in this release** — Popo follows the progress of each download and waves when
-the files are saved. Switch between day and night, choose one of four scenes,
-or set a personal photo that stays in your browser. On phones, use the bottom
-tabs to switch between Downloads, Collections, and AI Connect. Keep your existing
+**Fixed in this release** — Downloads that appeared stuck at 5% now show
+live transfer progress. The dashboard combines video and audio sizes when
+available and shows when files are merging or being saved. Keep your existing
 volumes and settings when upgrading.
 
 ![Popo follows a simulated transfer in the dashboard](https://raw.githubusercontent.com/hyeonsangjeon/youtube-dl-nas/master/pic/popo-queue.gif)
@@ -174,15 +173,15 @@ Open the [English/Korean mobile setup guide](https://hyeonsangjeon.github.io/you
 | Tag | Use |
 | --- | --- |
 | `latest` | Current verified stable release |
-| `26.1221` | Current pinned release |
-| `26.1105` | Previous release |
+| `26.1224` | Current pinned release |
+| `26.1221` | Previous release |
 | `sha-<commit>` | Immutable build for a specific Git commit |
 | `v0_1` | Historical versioned Docker release from November 2018 |
 
-Both current tags publish OCI manifests for AMD64 and ARM64. Pin `26.1221` when reproducibility matters; use `latest` to follow the current stable release.
+Both current tags publish OCI manifests for AMD64 and ARM64. Pin `26.1224` when reproducibility matters; use `latest` to follow the current stable release.
 
 ```shell
-docker pull modenaf360/youtube-dl-nas:26.1221
+docker pull modenaf360/youtube-dl-nas:26.1224
 ```
 
 ## Health Check

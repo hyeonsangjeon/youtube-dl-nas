@@ -24,7 +24,7 @@
     <link href="/youtube-dl/static/css/banner-photo.css?v={{app_version}}" rel="stylesheet">
     <link href="/youtube-dl/static/css/harbor.css?v={{app_version}}" rel="stylesheet">
     % if page == 'downloads':
-    <link href="/youtube-dl/static/css/delivery.css?v={{app_version}}-walk" rel="stylesheet">
+    <link href="/youtube-dl/static/css/delivery.css?v={{app_version}}-transfer" rel="stylesheet">
     % end
     <link href="/youtube-dl/static/css/theme.css?v={{app_version}}" rel="stylesheet">
     <link href="/youtube-dl/static/css/mobile.css?v={{app_version}}" rel="stylesheet">
@@ -408,7 +408,7 @@
                                 <div class="activity-title-row">
                                     <strong id="activity-title">{{t('activity.idle')}}</strong>
                                     <div class="activity-title-actions">
-                                        <span id="activity-status" class="status-tag status-pending">{{t('activity.idle')}}</span>
+                                        <span id="activity-status" class="status-tag status-pending" role="status">{{t('activity.idle')}}</span>
                                         <button id="cancel-active" type="button" class="activity-stop" hidden
                                                 title="{{t('activity.cancel_title')}}" aria-label="{{t('activity.cancel_title')}}">
                                             <span class="glyphicon glyphicon-stop" aria-hidden="true"></span>
@@ -417,9 +417,10 @@
                                 </div>
                                 <p id="activity-channel">{{t('activity.waiting_next')}}</p>
                                 <div id="activity-transfer" class="activity-transfer" hidden>
-                                    <span id="progress-text">0%</span>
-                                    <span id="activity-speed">--</span>
-                                    <span id="activity-eta">{{t('activity.eta', value='--')}}</span>
+                                    <span id="progress-text" hidden></span>
+                                    <span id="activity-bytes" hidden></span>
+                                    <span id="activity-speed" hidden></span>
+                                    <span id="activity-eta" hidden></span>
                                 </div>
                             </div>
                             <div id="progress-container" class="progress-shell" hidden>
@@ -430,7 +431,8 @@
                                 </div>
                                 <div class="progress">
                                     <div id="progress-bar" class="progress-bar" role="progressbar" aria-labelledby="activity-title"
-                                         aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+                                         aria-describedby="activity-summary activity-status activity-transfer"
+                                         aria-valuemin="0" aria-valuemax="100"></div>
                                 </div>
                             </div>
                         </div>
@@ -600,13 +602,13 @@
     window.YDLNAS_SHARED_URL = {{!shared_url_json}};
 </script>
 <script src="/youtube-dl/static/logical_js/banner-photo.js?v={{app_version}}"></script>
-<script src="/youtube-dl/static/logical_js/media-ui.js?v={{app_version}}-walk"></script>
+<script src="/youtube-dl/static/logical_js/media-ui.js?v={{app_version}}-transfer"></script>
 % if page == 'downloads':
 <script src="/youtube-dl/static/logical_js/download-profile.js?v={{app_version}}"></script>
 <script src="/youtube-dl/static/logical_js/bookmarklet.js?v={{app_version}}"></script>
 <script src="/youtube-dl/static/logical_js/history-insights.js?v={{app_version}}"></script>
 <script src="/youtube-dl/static/logical_js/library-search.js?v={{app_version}}"></script>
-<script src="/youtube-dl/static/logical_js/logic.js?v={{app_version}}-walk"></script>
+<script src="/youtube-dl/static/logical_js/logic.js?v={{app_version}}-transfer"></script>
 % else:
 <script src="/youtube-dl/static/logical_js/mcp-clients.js?v={{app_version}}"></script>
 <script src="/youtube-dl/static/logical_js/workspace.js?v={{app_version}}"></script>
