@@ -18,6 +18,11 @@ on:
       - "i18n.py"
       - "youtube-dl-server.py"
       - "transfer_progress.py"
+      - "trusted_devices.py"
+      - "mobile_share.py"
+      - "download_options.py"
+      - "integrations/http-shortcuts/**"
+      - "integrations/apple-shortcuts/Review-on-NAS.shortcut"
       - "compose.yaml"
       - "bottle_websocket/**"
       - "static/**"
@@ -43,6 +48,11 @@ on:
       - "i18n.py"
       - "youtube-dl-server.py"
       - "transfer_progress.py"
+      - "trusted_devices.py"
+      - "mobile_share.py"
+      - "download_options.py"
+      - "integrations/http-shortcuts/**"
+      - "integrations/apple-shortcuts/Review-on-NAS.shortcut"
       - "compose.yaml"
       - "bottle_websocket/**"
       - "static/**"
@@ -133,6 +143,8 @@ jobs:
           docker exec -i youtube-dl-nas-smoke python - <<'PY'
           import asyncio
           import base64
+          import io
+          import zipfile
           import os
           import socket
           from datetime import timedelta
@@ -150,6 +162,20 @@ jobs:
               async with httpx.AsyncClient(base_url=base, trust_env=False, timeout=5) as dashboard:
                   login = await dashboard.post("/login", data={"id": "smoke", "myPw": "smoke-password"})
                   assert login.status_code in (302, 303)
+                  # Confirm packaging as well as the source tests. These files serve the dashboard
+                  # and credential-free shortcuts directly from the published container.
+                  for asset in ("logical_js/device-keys.js", "logical_js/filename-pattern.js",
+                                "logical_js/phone-share.js", "css/filename-pattern.css", "css/trusted-devices.css"):
+                      result = await dashboard.get("/youtube-dl/static/" + asset)
+                      assert result.status_code == 200 and result.content
+                  apple = await dashboard.get("/youtube-dl/mobile/Review-on-NAS.shortcut")
+                  assert apple.content.startswith(b"AEA1")
+                  android = await dashboard.get("/youtube-dl/mobile/android.zip")
+                  with zipfile.ZipFile(io.BytesIO(android.content)) as archive:
+                      assert archive.namelist() == ["shortcuts.json"]
+                  assert (await dashboard.get(api + "/devices")).json()["enabled"] is False
+                  options = (await dashboard.get(api + "/capabilities")).json()["download_options"]
+                  assert options["aliases"]["-o"] == "--output"
                   assert (await dashboard.get(endpoint)).status_code == 401
                   issued = await dashboard.post(
                       api + "/connections", json={"name": "Docker smoke"},

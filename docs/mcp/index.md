@@ -5,9 +5,16 @@ title: MCP Collections and AI Connect
 
 # MCP Collections and AI Connect
 
-**Available since 26.0906; updated in 26.0922.** Keep the existing download and metadata volumes when
-upgrading. Client configuration examples are not evidence that every client
-has passed an end-to-end certification.
+**Updated for 26.1227.** Keep the existing download and metadata volumes when
+upgrading. The optional [trusted browser mode](../dashboard/#trusted-devices)
+pauses all MCP clients and direct API tokens. Existing connections work again
+when you switch back to password sign-in unless you revoked them.
+
+For a single download, pass `filename_template` to `enqueue_download`.
+Read `download_options.filename_template_fields` using `get_capabilities`.
+The NAS appends the source ID and extension. Collection batches keep their
+existing naming rules. Additional [yt-dlp options](../api/) are available
+through the download API only.
 
 ## One NAS, One Address
 

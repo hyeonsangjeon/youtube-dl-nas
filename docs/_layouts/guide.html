@@ -1,0 +1,51 @@
+{% assign ko = false -%}
+{% if page.lang == 'ko' %}{% assign ko = true %}{% endif -%}
+<!doctype html>
+<html lang="{{ page.lang | default: 'en' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% seo %}
+  {% assign art = '/assets/harbor' | relative_url %}
+  <link rel="icon" href="{{ art }}/icon-192.png">
+  <link rel="stylesheet" href="{{ art }}/css/harbor-base.css">
+  <link rel="stylesheet" href="{{ '/assets/guides.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/assets/manual.css' | relative_url }}">
+  <script defer src="{{ '/assets/manual.js' | relative_url }}"></script>
+</head>
+<body id="top">
+  {% assign home = '/' | relative_url %}
+  {% assign local = '' %}
+  {% if ko %}{% assign local = 'ko.html' %}{% endif %}
+  <a href="#content" class="skip">{% if ko %}본문으로 건너뛰기{% else %}Skip to content{% endif %}</a>
+  <header>
+    <nav class="wrap" aria-label="{% if ko %}사용 안내{% else %}Guides{% endif %}">
+      <a class="brand" href="{{ home }}">
+        <img src="{{ art }}/icon-192.png" width="38" height="38" alt="">youtube-dl NAS
+      </a>
+      <a href="{{ home }}dashboard/{{ local }}"{% if page.section == 'dashboard' %} aria-current="page"{% endif %}>{% if ko %}대시보드{% else %}Dashboard{% endif %}</a>
+      <a href="{{ home }}mobile/{{ local }}"{% if page.section == 'mobile' %} aria-current="page"{% endif %}>{% if ko %}휴대폰 공유{% else %}Mobile{% endif %}</a>
+      <a href="{{ home }}api/"{% if page.section == 'api' %} aria-current="page"{% endif %}>API</a>
+    </nav>
+  </header>
+  <main class="wrap manual">
+    <aside>
+      <a class="cover" href="{{ home }}" aria-label="{% if ko %}모든 가이드{% else %}All guides{% endif %}">
+        <img class="banner" src="{{ '/assets/popo-social-day.jpg' | relative_url }}" width="1280" height="640" alt="">
+      </a>
+      <details id="outline" hidden>
+        <summary id="outline-title">{% if ko %}목차{% else %}On this page{% endif %}</summary>
+        <nav aria-labelledby="outline-title"></nav>
+      </details>
+      <a class="up" href="#top">↑ {% if ko %}맨 위로{% else %}Back to top{% endif %}</a>
+    </aside>
+    <article id="content">{{ content }}</article>
+  </main>
+  <footer class="wrap">
+    <a href="{{ home }}">← {% if ko %}모든 가이드{% else %}All guides{% endif %}</a>
+    <a href="{{ home }}operations/">{% if ko %}설치와 업데이트{% else %}Installation{% endif %}</a>
+    <a href="https://github.com/hyeonsangjeon/youtube-dl-nas">GitHub ↗</a>
+    <a href="#top">↑ {% if ko %}맨 위로{% else %}Back to top{% endif %}</a>
+  </footer>
+</body>
+</html>

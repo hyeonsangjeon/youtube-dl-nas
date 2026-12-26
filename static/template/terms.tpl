@@ -17,25 +17,12 @@
 </head>
 <body class="access-page">
     <div class="access-shell terms-shell">
-        <header class="access-header">
-            <div class="access-brand">
-                <img src="/youtube-dl/static/pwa/icon-192.png?v={{app_version}}" width="42" height="42" alt="Popo">
-                youtube-dl NAS
-            </div>
-            % include('static/template/theme-picker.tpl')
-            <form class="access-language" action="/locale" method="POST">
-                <input type="hidden" name="next" value="{{locale_next}}">
-                <label for="locale-selector" class="sr-only">{{t('common.language')}}</label>
-                <svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#globe"/></svg>
-                <select id="locale-selector" name="locale" onchange="this.form.submit()">
-                % for locale_code, locale_name in locale_options:
-                    <option value="{{locale_code}}"{{!' selected' if locale_code == locale else ''}}>{{locale_name}}</option>
-                % end
-                </select>
-            </form>
-        </header>
+        % include('static/template/access-header.tpl')
         <main class="access-panel">
-            <h1 class="terms-heading">{{t('terms.heading')}}</h1>
+            <header class="terms-heading">
+                <h1>{{t('terms.heading')}}</h1>
+                <p class="terms-updated">{{t('terms.last_updated').replace('-', '\u2011')}}</p>
+            </header>
             <div class="terms-content">
                 <p>{{t('terms.intro')}}</p>
                 <section class="terms-notice">
@@ -48,7 +35,7 @@
                         <a href="https://github.com/yt-dlp/yt-dlp/blob/master/LICENSE" target="_blank" rel="noopener noreferrer">{{t('terms.public_domain')}}</a>.
                     </p>
                 </section>
-                <p><strong>{{t('terms.acknowledge')}}</strong></p>
+                <h2>{{t('terms.acknowledge')}}</h2>
                 <ol>
                     <li>{{t('terms.item_1')}}</li>
                     <li>{{t('terms.item_2')}}</li>
@@ -58,14 +45,13 @@
                     <li>{{t('terms.item_6')}}</li>
                     <li>{{t('terms.item_7')}}</li>
                 </ol>
-                <p class="terms-updated">{{t('terms.last_updated')}}</p>
                 <form class="terms-agreement" action="/accept-terms" method="POST"
                       data-next="{{next_path_json}}" data-failed="{{t('terms.accept_failed')}}" data-network="{{t('terms.network_error')}}">
                     <label for="termsCheckbox">
                         <input type="checkbox" id="termsCheckbox" required>
                         {{t('terms.agree')}}
                     </label>
-                    <p class="access-error" role="alert"></p>
+                    <p class="access-error" role="alert" aria-atomic="true"></p>
                     <button type="submit" class="access-action" id="agreeBtn" disabled>
                         {{t('terms.continue')}}
                         <svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#arrow-right"/></svg>

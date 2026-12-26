@@ -74,7 +74,7 @@
   .dashboard-page .workspace-nav a:is([aria-current], :active) .harbor-icon { background: var(--workspace-tint); }
 
   /* Keep taps generous and form text large enough to avoid focus zoom on iOS. */
-  .app-meta select, .dashboard-page .composer-heading .mode-tab, .dashboard-page .composer-options summary,
+  .app-meta select, .dashboard-page .composer-heading .mode-tab, .dashboard-page .composer-options > summary,
   .dashboard-page .harbor-banner .submit-btn, .dashboard-page .harbor-banner .admin-control,
   .dashboard-page :is(.form-control, .btn, .workspace-button, .history-type-option, .history-page-nav),
   .dashboard-page .detail-technical summary, .dashboard-page .workspace-disclosure summary,
@@ -105,13 +105,33 @@
   .dashboard-page .history-filter-panel #reset-history-filters { min-height: 44px; }
   .activity-panel .queue-item { grid-template-columns: 26px minmax(0, 1fr) auto 44px; }
   .activity-heading #delivery-motion:not([hidden]) { min-height: 44px; border-radius: 22px; }
+  /* Keep the stop button in its own column. All transfer data can then
+     use the full width above the courier, including on a small phone. */
+  .activity-panel .activity-content {
+    grid-template-columns: 64px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "thumb title stop"
+      "thumb channel stop"
+      "thumb phase stop"
+      "transfer transfer transfer"
+      "lane lane lane";
+    gap: 3px 10px;
+  }
+  .activity-panel :is(.activity-main, .activity-title-row, .activity-title-actions) { display: contents; }
+  .activity-panel .activity-thumbnail { grid-area: thumb; width: 64px; aspect-ratio: 1; }
+  .activity-panel #activity-title { grid-area: title; }
+  .activity-panel #activity-channel { grid-area: channel; margin: 0; }
+  .activity-panel #activity-status { grid-area: phase; justify-self: start; }
+  .activity-panel #cancel-active { grid-area: stop; border-radius: 12px; }
+  .activity-panel #activity-transfer { grid-area: transfer; justify-content: space-between; gap: 3px 8px; }
+  .activity-panel #progress-container { grid-area: lane; margin-top: 6px; }
   .dashboard-page .mastfoot .inner { gap: 0 16px; }
   .dashboard-page .mastfoot .inner a { display: inline-flex; align-items: center; min-height: 44px; }
   .dashboard-page .mastfoot { padding-block: 10px 0; }
   .dashboard-page .history-card-main p { overflow-wrap: anywhere; }
   .dashboard-page .history-card h3:lang(ko) { word-break: keep-all; }
   .dashboard-page .history-grid-body h3 { min-height: 0; }
-  .dashboard-page .history-grid-footer { flex-direction: row; align-items: center; }
+  .download-history .history-grid-footer { flex-direction: row; align-items: center; }
   .dashboard-page .history-grid-actions { width: auto; margin-left: auto; }
   .dashboard-page :is(.history-card-actions, .history-grid-actions) .action-group { flex-wrap: wrap; justify-content: end; }
 
@@ -153,21 +173,22 @@
 }
 
 /* Keep the form off the courier on narrow tablets. */
-@media (min-width: 701px) and (max-width: 767px) {
+@media (min-width: 701px) and (max-width: 855px) {
   .dashboard-page .harbor-banner .composer-grid,
   .dashboard-page .harbor-banner .composer-grid:has(.subtitle-field:not([hidden])) {
     width: 60%;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .composer-grid .form-field.quality-field::before { display: none; }
-  .composer-grid .url-field { border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+  .composer-grid .url-field { grid-column: 1 / -1; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+  .composer-grid:has(.subtitle-field:not([hidden])) .submit-btn { grid-column: 1 / -1; }
   .harbor-banner .composer-grid .form-field select { width: 100%; }
 }
 @media (max-width: 700px) {
   .dashboard-page .app-meta { gap: 0; }
   .app-meta .connection-chip { margin-right: 5px; }
   .dashboard-page .composer-options { margin-top: calc(-1 * var(--space) - 44px); }
-  .dashboard-page .composer-options summary { min-width: 44px; }
+  .dashboard-page .composer-options > summary { min-width: 44px; }
   .dashboard-page .history-header { margin-block: 6px 12px; }
   .dashboard-page .history-header .history-subtitle { font-size: 12px; }
   .dashboard-page .history-actions .history-view-btn { font-size: 15px; }
@@ -177,7 +198,7 @@
   .dashboard-page .history-card-actions .action-btn { font-size: 15px; }
   .dashboard-page .history-card .history-card-tags :is(.type-tag, .resolution-tag, .file-size) { font-size: 12px; }
 }
-@media (max-width: 440px) {
+@media (max-width: 540px) {
   .dashboard-page .app-header { position: relative; }
   .app-meta .connection-chip {
     position: absolute;
@@ -195,7 +216,7 @@
   .dashboard-page .history-header > div:first-child { flex: 1 1 0; min-width: 0; }
   .dashboard-page .history-title { font-size: clamp(15px, 4.6vw, 16px); }
   .history-title .media-tile { display: none; }
-  .composer-options summary .harbor-icon:first-child { display: none; }
+  .composer-options > summary .harbor-icon:first-child { display: none; }
   .dashboard-page .app-identity { gap: 6px; }
 }
 
@@ -216,4 +237,18 @@
   .dashboard-page .detail-drawer { padding-bottom: var(--safe-bottom); }
   .detail-drawer .detail-panel { padding: 18px; }
   .detail-drawer .detail-heading { padding-right: 44px; }
+}
+
+
+/* Safari's compact native select can ignore a control's minimum height. */
+.dashboard-page .composer-options-grid select.form-control,
+.dashboard-page .workspace-main select.form-control,
+.dashboard-page .link-list-profile select {
+  appearance: none;
+  -webkit-appearance: none;
+  min-height: 44px;
+  padding-inline-end: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5' fill='none' stroke='%23568380' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
 }

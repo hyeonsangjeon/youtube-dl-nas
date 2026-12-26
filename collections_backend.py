@@ -37,7 +37,7 @@ DIRECTORY_PATTERN = re.compile(r"^collections/[a-z0-9][a-z0-9-]{0,79}--[0-9a-f]{
 REQUEST_IDENTITY_FIELDS = (
     "url", "resolution", "playlist_mode", "write_thumbnail", "section_mode", "section_start",
     "media_id", "extractor",
-    "filename_style", "filename_title", "filename_date",
+    "filename_style", "filename_title", "filename_date", "filename_template", "yt_dlp_args",
 )
 
 
@@ -632,7 +632,7 @@ class CollectionService:
         request = self.runtime.normalize_queue_job({
             key: source[key] for key in REQUEST_IDENTITY_FIELDS if key in source
         })
-        return {key: request[key] for key in REQUEST_IDENTITY_FIELDS} if request else None
+        return {key: request[key] for key in REQUEST_IDENTITY_FIELDS if key in request} if request else None
 
     def _member_request(self, state, member):
         if member.get("request"):

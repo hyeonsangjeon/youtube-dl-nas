@@ -49,3 +49,22 @@ def test_signed_shortcut_assets_are_current_and_contain_no_real_credentials():
     assert "NAS_ADDRESS" in source
     assert "YOUR_ID" in source
     assert "YOUR_PASSWORD" in source
+
+
+def test_browser_review_template_has_only_an_address_and_opens_the_browser():
+    source = SOURCE_PATH.with_name("Review-on-NAS.plist")
+    workflow = builder.browser_workflow()
+    assert source.read_bytes() == plistlib.dumps(workflow, fmt=plistlib.FMT_XML, sort_keys=False)
+    assert len(workflow["WFWorkflowImportQuestions"]) == 1
+    question = workflow["WFWorkflowImportQuestions"][0]
+    assert question["DefaultValue"] == "https://NAS_ADDRESS"
+    assert question["ActionIndex"] == 1
+    identifiers = [action["WFWorkflowActionIdentifier"] for action in workflow["WFWorkflowActions"]]
+    assert identifiers[-3:] == ["is.workflow.actions.urlencode", "is.workflow.actions.gettext", "is.workflow.actions.openurl"]
+    assert "is.workflow.actions.downloadurl" not in identifiers
+    assert "/youtube-dl/review#" in source.read_text()
+    assert "YOUR_PASSWORD" not in source.read_text()
+    assert "/youtube-dl/rest" not in source.read_text()
+    signed = SIGNED_PATH.with_name("Review-on-NAS.shortcut")
+    assert signed.read_bytes().startswith(b"AEA1")
+    assert signed.read_bytes() == DOCS_PATH.with_name(signed.name).read_bytes()

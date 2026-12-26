@@ -10,13 +10,13 @@
   "theme_color": "#00796d",
   "icons": [
     {
-      "src": "/youtube-dl/static/pwa/icon-192.png?v=26.1224",
+      "src": "/youtube-dl/static/pwa/icon-192.png?v=26.1227",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "/youtube-dl/static/pwa/icon-512.png?v=26.1224",
+      "src": "/youtube-dl/static/pwa/icon-512.png?v=26.1227",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"

@@ -185,3 +185,21 @@ def test_real_dash_progress_through_merge(media_dir, media_origin, isolated_back
         "ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "json", output,
     ], timeout=10)
     assert sorted(s["codec_type"] for s in json.loads(probe)["streams"]) == ["audio", "video"]
+
+
+def test_real_yt_dlp_download_uses_the_requested_output_pattern(media_origin, isolated_backend):
+    job = server.create_queue_job(
+        f"{media_origin}/known.mp4", "best", "api",
+        yt_dlp_args=["-o", "Workshop - %(title)s.%(ext)s", "-r", "2M", "--retries", "2"],
+    )
+    result = subprocess.run(
+        server.build_youtube_dl_cmd(job), check=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        text=True, env=server.child_process_environment(), timeout=20,
+    )
+    rows = [server.parse_completed_output_line(line) for line in result.stdout.splitlines()]
+    [output] = [row for row in rows if row]
+    final = Path(output["filepath"])
+    assert final.parent.resolve() == isolated_backend[0].resolve()
+    assert final.name.startswith("Workshop - known__Generic_") and final.suffix == ".mp4"
+    assert final.read_bytes() == MEDIA
+    assert server.PROGRESS_PREFIX in result.stdout

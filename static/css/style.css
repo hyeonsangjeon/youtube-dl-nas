@@ -1536,7 +1536,7 @@ a:hover {
   display: none !important;
 }
 
-.composer-options summary {
+.composer-options > summary {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -1548,11 +1548,11 @@ a:hover {
   list-style: none;
 }
 
-.composer-options summary::-webkit-details-marker {
+.composer-options > summary::-webkit-details-marker {
   display: none;
 }
 
-.composer-options summary:focus-visible {
+.composer-options > summary:focus-visible {
   outline: 2px solid #0f7a8a;
   outline-offset: 3px;
 }

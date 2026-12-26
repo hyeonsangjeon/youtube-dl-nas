@@ -3,13 +3,21 @@
     min-height: 100svh;
     display: flex;
     padding: clamp(18px, 4vw, 56px);
-    background: var(--paper);
+    --accent-wash: rgb(0 159 139 / 10%);
+    --sunlight: rgb(246 191 79 / 12%);
+    background: radial-gradient(65% 75% at 100% 8%, var(--accent-wash), transparent),
+                radial-gradient(60% 70% at 3% 93%, var(--sunlight), transparent), var(--paper);
     color: var(--ink);
     font: 16px/1.5 var(--body-font);
 }
 
+[data-theme="dark"] .access-page {
+    --accent-wash: rgb(35 206 191 / 12%);
+    --sunlight: rgb(65 116 201 / 14%);
+}
+
 .access-shell {
-    width: min(100%, 1050px);
+    width: min(100%, 1080px);
     min-width: 0;
     margin: auto;
 }
@@ -29,7 +37,7 @@
 
 .access-brand {
     gap: 12px;
-    font-size: 25px;
+    font-size: clamp(21px, 2vw, 27px);
     font-weight: 850;
     letter-spacing: -.04em;
 }
@@ -43,8 +51,7 @@
     position: relative;
 }
 
-.access-language .harbor-icon,
-.signin-field .harbor-icon {
+.access-language .harbor-icon {
     position: absolute;
     top: 50%;
     transform: translateY(-50%);
@@ -69,9 +76,9 @@
 
 .access-panel {
     overflow: hidden;
-    background: #fff;
+    background: var(--surface);
     border-radius: 24px;
-    box-shadow: 0 16px 48px rgb(6 41 50 / 8%), 0 0 0 1px rgb(6 41 50 / 7%);
+    box-shadow: 0 24px 58px rgb(6 41 50 / 8%), 0 3px 8px rgb(6 41 50 / 4%), 0 0 0 1px rgb(6 41 50 / 7%);
 }
 
 .access-panel h1 {
@@ -92,6 +99,7 @@
 
 .access-panel :lang(ko) {
     word-break: keep-all;
+    overflow-wrap: anywhere;
 }
 
 .access-action {
@@ -119,6 +127,11 @@
     box-shadow: inset 0 2px 6px rgb(113 77 7 / 16%);
 }
 
+@media (prefers-reduced-motion: no-preference) {
+    .access-action .harbor-icon { transition: transform .2s ease-out; }
+    .access-action:enabled:hover .harbor-icon { transform: translateX(4px); }
+}
+
 .access-action:disabled {
     cursor: not-allowed;
     color: var(--muted);
@@ -128,7 +141,7 @@
 
 .access-error {
     margin: 0;
-    color: #a62c22;
+    color: var(--negative, #a62c22);
     font-size: 15px;
     font-weight: 600;
     overflow-wrap: anywhere;
@@ -141,60 +154,271 @@
 /* Sign in */
 .signin-panel {
     display: grid;
-    grid-template-columns: 46% minmax(0, 1fr);
+    grid-template-columns: minmax(400px, 46%) minmax(0, 1fr);
 }
 
 .form-signin {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-content: center;
     gap: 20px;
-    padding: clamp(52px, 6vw, 80px) clamp(28px, 4.5vw, 62px);
+    padding: clamp(46px, 6vw, 76px) clamp(34px, 4.5vw, 58px);
 }
 
-.form-signin h1 {
-    margin-bottom: 12px;
+.signin-pairing .form-signin {
+    padding-block: clamp(26px, 3vw, 40px);
+    gap: 13px;
 }
 
-.form-signin h1:lang(ko) {
-    font-size: clamp(25px, 2.3vw, 32px);
+.signin-intro {
+    margin-bottom: 6px;
 }
 
-.signin-scene {
-    width: 100%;
-    height: 100%;
-    min-height: 0;
-    background: var(--harbor-photo) 95% center / cover no-repeat;
+.signin-intro h1:lang(ko),
+.signin-intro h1:lang(zh) {
+    font-size: clamp(28px, 2.6vw, 36px);
 }
 
-.signin-field {
-    margin: 0;
+.signin-intro h1 .harbor-icon {
+    width: .67em;
+    height: .67em;
+    margin: -.64em 0 0 .16em;
+    color: var(--gold);
+    fill: var(--gold);
+    stroke: #e5a818;
+    stroke-width: 1;
+}
+
+.signin-intro p {
+    margin: 8px 0 0;
+    color: var(--muted);
     font-size: 15px;
+    text-wrap: balance;
+}
+
+.signin-intro :is(.signin-steps, .signin-registered) {
+    color: var(--teal);
     font-weight: 700;
 }
 
-.signin-field span {
-    display: block;
-    position: relative;
-    margin-top: 6px;
+.signin-steps, .signin-steps li + li {
+    display: flex;
+    gap: 7px;
+    align-items: center;
 }
 
-.signin-field .harbor-icon {
-    left: 16px;
+.signin-steps {
+    padding: 0;
+    margin: 8px 0 0;
+    font-size: 14px;
+    list-style: none;
+}
+
+.signin-steps li + li::before {
+    content: "";
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border: solid currentColor;
+    border-width: 2px 2px 0 0;
+    transform: rotate(45deg);
+}
+
+.signin-registered .harbor-icon {
+    margin-right: 3px;
+    vertical-align: -.3em;
+}
+
+/* Keep Popo centered in the panorama, including when help or errors expand the form. */
+.signin-scene {
+    position: relative;
+    overflow: hidden;
+}
+
+.signin-scene::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    height: 100%;
+    aspect-ratio: 3;
+    transform: translateX(-79%);
+    background: var(--harbor-photo) right center / cover;
+}
+
+/* Perforated edge of the harbor postcard. */
+.signin-scene::after,
+.terms-heading::after {
+    --cut: radial-gradient(circle, var(--surface) 5px, transparent 6px);
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 -9px;
+    width: 18px;
+    background: var(--cut) center / 18px 18px;
+}
+
+.signin-field {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: baseline;
+    row-gap: 6px;
+}
+
+.signin-field label {
+    margin: 0;
+    font-size: 15px;
+}
+
+.signin-caps, .signin-expiry {
+    margin-left: auto;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.signin-caps {
+    color: var(--warning, #855509);
+}
+
+.signin-entry, .signin-field .access-error {
+    grid-column: 1 / -1;
+    min-width: 0;
+}
+
+.signin-entry {
+    display: flex;
+    align-items: center;
+    position: relative;
+}
+
+.signin-entry > .harbor-icon {
+    position: absolute;
+    left: 15px;
     color: var(--muted);
 }
 
 .signin-field input {
+    min-width: 0;
     width: 100%;
     min-height: 52px;
     padding: 10px 14px 10px 46px;
-    border: 1px solid #b9c9c6;
+    color: inherit;
+    background: transparent;
+    border: 1px solid #80938e;
     border-radius: 12px;
     font-size: 16px;
-    font-weight: 450;
+    font-weight: 500;
+    caret-color: var(--teal);
+    transition: border-color .18s, box-shadow .18s;
+}
+
+[data-theme="dark"] .access-page .signin-field input {
+    border-color: #5e7b90;
 }
 
 .signin-field input::placeholder {
     color: var(--muted);
+    font-weight: 400;
+}
+
+.access-page .signin-field input:focus {
+    outline: 2px solid var(--teal);
+    outline-offset: -2px;
+    border-color: var(--teal);
+    box-shadow: 0 0 0 4px var(--accent-wash);
+}
+
+.access-page .signin-field input[aria-invalid] {
+    border-color: var(--negative, #a62c22);
+    outline-color: var(--negative, #a62c22);
+}
+
+.signin-entry:focus-within > .harbor-icon {
+    color: var(--teal);
+}
+
+#myPw {
+    padding-right: 52px;
+}
+
+#myPw::-ms-reveal {
+    display: none;
+}
+
+#myPw[type="password"] + .signin-reveal .signin-slash {
+    display: none;
+}
+
+#device_code {
+    letter-spacing: .15em;
+    font-variant-numeric: tabular-nums;
+}
+
+.signin-reveal:not([hidden]) {
+    position: absolute;
+    right: 4px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 10px;
+    color: var(--muted);
+    background: transparent;
+}
+
+.signin-reveal:hover,
+#myPw[type="text"] + .signin-reveal {
+    color: var(--teal);
+    background: var(--accent-wash);
+}
+
+.signin-feedback {
+    padding: 12px 16px;
+    background: var(--error-bg, #fff0ed);
+    border-radius: 10px;
+}
+
+.access-panel a {
+    color: var(--teal);
+    text-decoration: underline;
+    text-underline-offset: .2em;
+}
+
+.signin-recovery {
+    font-size: 14px;
+    color: var(--muted);
+}
+
+.signin-recovery summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    cursor: pointer;
+    color: var(--teal);
+    font-weight: 650;
+    padding-block: 8px;
+}
+
+.signin-recovery summary::-webkit-details-marker {
+    display: none;
+}
+
+.signin-recovery summary::after {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg) translateY(-2px);
+}
+
+.signin-recovery[open] summary::after {
+    transform: rotate(225deg) translateY(-2px);
+}
+
+.signin-recovery p {
+    margin: 0;
 }
 
 .form-signin .access-action {
@@ -206,6 +430,7 @@
     color: var(--muted);
     text-align: center;
     font-size: 13px;
+    font-variant-numeric: tabular-nums;
 }
 
 /* Terms of use */
@@ -215,13 +440,27 @@
 }
 
 .access-panel .terms-heading {
-    display: flex;
-    align-items: center;
+    position: relative;
+    display: grid;
+    align-content: center;
     padding: 24px 54% 24px var(--inset);
-    min-height: clamp(142px, 24vw, 236px);
+    min-height: clamp(156px, 24vw, 236px);
     color: #fff9eb;
-    background: linear-gradient(90deg, #003738 5%, rgb(0 55 56 / 88%) 37%, transparent 66%),
+    background: linear-gradient(90deg, #003738 5%, rgb(0 55 56 / 90%) 37%, transparent 66%),
                 #003738 var(--harbor-photo) 80% 36% / cover;
+}
+
+.terms-heading::after {
+    inset: auto 0 -9px;
+    width: auto;
+    height: 18px;
+}
+
+.terms-updated {
+    margin: 10px 0 0;
+    font-size: 14px;
+    font-weight: 550;
+    text-wrap: balance;
 }
 
 .terms-content {
@@ -231,24 +470,26 @@
 }
 
 .terms-notice {
-    padding: 22px 0;
-    margin: 24px 0;
-    border-block: 1px solid var(--line);
+    padding: clamp(16px, 3vw, 28px);
+    margin: 24px 0 32px;
+    border-radius: 16px;
+    background: var(--accent-wash);
+}
+
+.terms-content h2 {
+    margin: 0 0 14px;
+    font-size: 19px;
+    line-height: 1.4;
+    font-weight: 750;
+    text-wrap: pretty;
 }
 
 .terms-notice h2 {
-    margin: 0 0 14px;
-    font-size: 22px;
-    font-weight: 750;
+    color: var(--teal);
 }
 
 .terms-notice p:last-child {
     margin-bottom: 0;
-}
-
-.terms-notice a {
-    color: var(--teal);
-    text-decoration: underline;
 }
 
 .terms-content ol {
@@ -265,14 +506,8 @@
     color: var(--teal);
 }
 
-.terms-updated {
-    color: var(--muted);
-    font-size: 14px;
-}
-
 .terms-agreement {
     display: grid;
-    justify-items: start;
     gap: 16px;
     border-top: 1px solid var(--line);
     padding-top: 24px;
@@ -281,20 +516,26 @@
 
 .terms-agreement label {
     display: flex;
-    align-items: baseline;
-    gap: 10px;
+    gap: 12px;
     cursor: pointer;
+    margin: 0;
+    align-items: center;
+    min-height: 44px;
+}
+
+.terms-agreement label:has(:checked) {
+    color: var(--teal);
 }
 
 .terms-agreement input {
     flex: none;
-    width: 20px;
-    height: 20px;
-    align-self: flex-start;
+    width: 22px;
+    height: 22px;
+    margin: 0;
     accent-color: var(--teal);
 }
 
-@media (max-width: 760px) {
+@media (max-width: 800px), (max-width: 960px) and (orientation: portrait) {
     .access-shell:not(.terms-shell) {
         max-width: 490px;
     }
@@ -320,12 +561,23 @@
 
     .signin-panel {
         grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: clamp(144px, 50vw, 250px) auto;
+        grid-template-rows: clamp(135px, 46vw, 244px) auto;
     }
 
     .signin-scene {
         grid-row: 1;
-        background-position: right center;
+    }
+
+    .signin-scene::before {
+        inset: 0;
+        aspect-ratio: auto;
+        transform: none;
+    }
+
+    .signin-scene::after {
+        inset: auto 0 -9px;
+        width: auto;
+        height: 18px;
     }
 
     .form-signin {
@@ -333,29 +585,100 @@
         padding: 26px clamp(20px, 6vw, 36px) 30px;
     }
 
-    .form-signin h1 {
-        margin-bottom: 4px;
+    .signin-intro {
+        margin-bottom: 0;
     }
 
-    .access-panel .terms-heading {
+    .signin-intro h1:lang(ko),
+    .signin-intro h1:lang(zh) {
+        font-size: clamp(23px, 6.6vw, 29px);
+    }
+
+    /* Put the title in the art to leave more space for pairing on a phone. */
+    .signin-pairing .signin-panel {
+        position: relative;
+        --hero: clamp(114px, 36vw, 186px);
+        grid-template-rows: var(--hero) auto;
+    }
+
+    .signin-pairing .signin-intro h1 {
+        position: absolute;
+        top: calc(var(--hero) / 2);
+        left: clamp(20px, 6vw, 36px);
+        width: 46%;
+        transform: translateY(-54%);
+        color: #fff9eb;
+        font-size: clamp(22px, 6.8vw, 32px);
+        z-index: 1;
+    }
+
+    .signin-pairing .signin-scene::before {
+        background-image: linear-gradient(90deg, rgb(4 37 44 / 86%), rgb(4 37 44 / 65%) 42%, transparent 70%), var(--harbor-photo);
+        background-size: 100% 100%, cover;
+    }
+
+    .signin-pairing .signin-intro p { margin: 0; }
+
+    .access-panel .terms-heading h1 {
         font-size: clamp(23px, 5vw, 32px);
     }
 
     .terms-content {
         padding-block: 24px;
     }
+}
 
-    .terms-agreement .access-action {
-        width: 100%;
+/* Make the extra code and name fields easy to reach on smaller displays. */
+@media (max-width: 500px), (max-height: 900px) {
+    .access-page.signin-pairing {
+        --page-gap: clamp(12px, 3vw, 28px);
+    }
+
+    .signin-pairing .access-header,
+    .signin-pairing .access-version {
+        margin-block: 10px;
+    }
+
+    .signin-pairing .form-signin .signin-field input {
+        min-height: 48px;
+    }
+}
+
+@media (max-width: 500px) {
+    .signin-pairing .form-signin {
+        gap: 8px;
+        padding-block: 18px 8px;
+    }
+
+    .signin-intro p {
+        margin-top: 6px;
+    }
+}
+
+@media (max-height: 700px) and (max-width: 500px) {
+    .signin-panel {
+        grid-template-rows: 112px auto;
+    }
+
+    .form-signin {
+        gap: 12px;
+        padding-block: 18px 22px;
+    }
+
+    .signin-intro h1 {
+        font-size: 26px;
+    }
+
+    .signin-field input {
+        min-height: 48px;
     }
 }
 
 @media (max-width: 360px) {
-    .access-language .harbor-icon {
-        display: none;
-    }
+    .signin-pairing .signin-intro h1 .harbor-icon { display: none; }
 
-    .access-language select {
-        padding-left: 0;
+    .form-signin .access-action {
+        padding-inline: 12px;
+        font-size: 16px;
     }
 }

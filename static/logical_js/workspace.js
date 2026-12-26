@@ -63,6 +63,21 @@
         return { counts, total, percent: total ? Math.round(settled / total * 100) : 0 };
     }
 
+    // The workspace has no download WebSocket to notify it of a revoked session.
+    // Keep the heavy AI Connect refresh at 15 s, with session-only checks between.
+    function pollWorkspace(win, page, state, reload) {
+        let tick = 0;
+        return win.setInterval(function() {
+            if (win.document.visibilityState !== 'visible') return;
+            const due = page === 'collections' || ++tick % 3 === 0;
+            if (due && !state.loading && !state.mutating) {
+                reload();
+            } else {
+                win.dispatchEvent(new Event('ydlnas:check-session'));
+            }
+        }, 5000);
+    }
+
     function start(win) {
         const doc = win.document;
         const page = doc.body.dataset.page;
@@ -145,6 +160,7 @@
                     signal: controller.signal
                 });
                 if (response.status === 401) {
+                    win.dispatchEvent(new Event('ydlnas:check-session'));
                     throw new Error(t('workspace.session_expired'));
                 }
                 if (!response.headers.get('content-type')?.includes('application/json')) {
@@ -385,7 +401,17 @@
                     ${connection.revoked_at ? `<span class="status-tag status-canceled">${escape(t('connect.revoked'))}</span>` :
                         `<button type="button" class="workspace-button workspace-danger" data-revoke="${escape(connection.id)}" aria-label="${escape(t('connect.revoke_named', { name: connection.name }))}">${escape(t('connect.revoke'))}</button>`}
                 </article>`;
-            }).join('') : emptyMarkup(t('connect.no_connections'), t('connect.no_connections_hint')));
+            }).join('') : emptyMarkup(t('connect.no_connections'), state.devicesOnly ? '' : t('connect.no_connections_hint')));
+        }
+        function renderDeviceMode(enabled) {
+            state.devicesOnly = enabled;
+            hidden('connect-restricted', !enabled);
+            byId('connect-layout').classList.toggle('devices-only', enabled);
+            if (enabled) {
+                clearSecret();
+                text('mcp-service-status', t('connect.paused'));
+                byId('mcp-service-status').className = 'connection-chip status-pending';
+            }
         }
         async function refreshMcpHealth() {
             const controller = new AbortController();
@@ -395,9 +421,11 @@
                     credentials: 'omit', cache: 'no-store', signal: controller.signal
                 });
                 if (!result.ok || (await result.json()).status !== 'ok') { throw new Error('mcp_unavailable'); }
+                if (state.devicesOnly) return;
                 text('mcp-service-status', t('connect.ready'));
                 byId('mcp-service-status').className = 'connection-chip status-completed';
             } catch (error) {
+                if (state.devicesOnly) return;
                 text('mcp-service-status', t('connect.unavailable'));
                 byId('mcp-service-status').className = 'connection-chip status-failed';
             } finally {
@@ -423,6 +451,7 @@
                 } else {
                     const result = await request('/connections');
                     state.connections = result.connections;
+                    renderDeviceMode(Boolean(result.devices_only));
                     renderConnections();
                     const collections = await request('/collections');
                     const selectedCollection = byId('connection-collection').value;
@@ -431,7 +460,7 @@
                     }).join('');
                     byId('connection-collection').value = selectedCollection;
                     hidden('connections-loading', true);
-                    await refreshMcpHealth();
+                    if (!state.devicesOnly) await refreshMcpHealth();
                 }
                 state.initialized = true;
                 text('connection-status', t('connection.online'));
@@ -725,6 +754,12 @@
                 text('connect-access-summary', t(searchOnly ? 'connect.search_only' : 'connect.access_hint'));
             }
             renderAccess();
+            on('connect-open-devices', 'click', () => byId('devices-open').click());
+            win.addEventListener('ydlnas:device-mode', function(event) {
+                renderDeviceMode(event.detail.enabled);
+                renderConnections();
+                if (!state.devicesOnly) refreshMcpHealth();
+            });
             on('connection-access', 'change', renderAccess);
             on('connection-form', 'submit', function(event) {
                 event.preventDefault();
@@ -781,9 +816,7 @@
         let poll;
         function startPolling() {
             win.clearInterval(poll);
-            poll = win.setInterval(function() {
-                if (doc.visibilityState === 'visible' && !state.mutating) { refresh().catch(report); }
-            }, page === 'collections' ? 5000 : 15000);
+            poll = pollWorkspace(win, page, state, () => refresh().catch(report));
         }
         startPolling();
         doc.addEventListener('visibilitychange', function() {
@@ -798,5 +831,5 @@
         });
     }
 
-    return { canSelect, selectionForPlan, searchItems, memberStatus, progressSummary, start };
+    return { canSelect, selectionForPlan, searchItems, memberStatus, progressSummary, pollWorkspace, start };
 });

@@ -32,6 +32,9 @@ from i18n import (
     select_locale,
 )
 from login_throttle import LoginThrottle
+import trusted_devices as devices
+import mobile_share
+import download_options
 from queue_runtime import QueueRuntime
 from transfer_progress import PROGRESS_ARGS, PROGRESS_PLAN, PROGRESS_PREFIX, TransferProgress
 from webhooks import WebhookNotifier
@@ -61,7 +64,7 @@ COLLECTIONS_STATE_FILE = os.path.join(STATE_DIR, "collections.json")
 CONNECTIONS_STATE_FILE = os.path.join(STATE_DIR, "connections.json")
 subtitle_search = SubtitleSearch()
 APP_COOKIES_FILE = os.path.join(STATE_DIR, "yt-dlp-cookies.txt")
-APP_VERSION = os.environ.get("APP_VERSION", "26.1224")
+APP_VERSION = os.environ.get("APP_VERSION", "26.1227")
 API_TOKEN = os.environ.get("YDLNAS_API_TOKEN", "").strip()
 YTDLP_COOKIES_FILE = os.environ.get("YTDLP_COOKIES_FILE", "").strip()
 YTDLP_EXTRA_ARGS = os.environ.get("YTDLP_EXTRA_ARGS", "").strip()
@@ -237,6 +240,8 @@ ERROR_CODE_BY_MESSAGE = {
     "Unsupported timestamp mode": "unsupported_timestamp_mode",
     "Unsupported filename style": "unsupported_filename_style",
     "Invalid filename title": "invalid_filename_title",
+    download_options.INVALID_TEMPLATE: "invalid_filename_template",
+    download_options.INVALID_ARGUMENTS: "invalid_yt_dlp_args",
     "Timestamp was not found in the shared URL": "timestamp_not_found",
     "Unsupported mobile share profile": "unsupported_share_profile",
     "Cookies file is required": "cookies_file_required",
@@ -445,10 +450,8 @@ def atomic_write_json(path, payload, ensure_ascii=False):
 
 @nonblocking_auth_io
 def save_app_state(updates):
-    with auth_state_lock:
-        state = load_json_file(APP_STATE_FILE, {})
+    with auth_state_lock, devices.edit_app_state(APP_STATE_FILE) as state:
         state.update(updates)
-        atomic_write_json(APP_STATE_FILE, state, ensure_ascii=True)
         return state
 
 @nonblocking_auth_io
@@ -468,7 +471,8 @@ def _load_auth_data():
         if env_value is not None and env_value != "":
             data[key] = env_value
 
-    state = load_json_file(APP_STATE_FILE, {})
+    state = devices.read_app_state(APP_STATE_FILE)
+    data[devices.FIELD] = devices.policy(state)
     for key in ("TERMS_ACCEPTED", "SECRET_KEY"):
         if state.get(key):
             data[key] = state[key]
@@ -488,6 +492,8 @@ SESSION_COOKIE_VERSION = 1
 # Open WebSockets re-check their connect-time session this often so expiry or a password change ends live feeds.
 WEBSOCKET_REAUTH_INTERVAL_SECONDS = 60
 login_throttle = LoginThrottle()
+device_throttle = LoginThrottle()
+socket_sessions = {}
 
 
 def session_now():
@@ -500,8 +506,29 @@ def credential_tag(data):
     return hmac.new(str(data.get("SECRET_KEY") or "").encode("utf-8"), material, "sha256").hexdigest()[:32]
 
 
-def issue_session_cookie(data, user_id):
-    session = {"v": SESSION_COOKIE_VERSION, "id": user_id, "iat": session_now(), "tag": credential_tag(data)}
+def matches_secret(supplied, expected):
+    return bool(supplied and expected) and hmac.compare_digest(
+        str(supplied).encode("utf-8"), str(expected).encode("utf-8")
+    )
+
+
+def preview_scope(data):
+    # Scope optional playback preferences to this account and installation.
+    return hmac.digest(data["SECRET_KEY"].encode(), ("preview:" + data["MY_ID"]).encode(), "sha256").hex()[:32]
+
+
+def device_token():
+    return request.get_cookie(devices.COOKIE, "")
+
+
+def set_device_cookie(token):
+    response.set_cookie(devices.COOKIE, token, path="/", httponly=True, samesite="lax",
+                        secure=cookie_secure_enabled(), max_age=devices.COOKIE_SECONDS)
+
+
+def issue_session_cookie(data, user_id, device_id=""):
+    session = {"v": SESSION_COOKIE_VERSION, "id": user_id, "iat": session_now(), "tag": credential_tag(data),
+               "epoch": data.get(devices.FIELD, {}).get("epoch", ""), "device": device_id}
     options = {
         "secret": data.get("SECRET_KEY"),
         "path": "/",
@@ -527,7 +554,12 @@ def parse_session_cookie(data):
 
 
 def read_session_cookie(data):
-    return validate_session(parse_session_cookie(data), data)
+    session = validate_session(parse_session_cookie(data), data)
+    if session and session.get("device"):
+        current = devices.current_device(data[devices.FIELD], device_token())
+        if not current or current["id"] != session["device"]:
+            return None
+    return session
 
 
 def validate_session(session, data):
@@ -547,6 +579,8 @@ def validate_session(session, data):
         return None
     if SESSION_MAX_AGE_SECONDS and now - issued_at > SESSION_MAX_AGE_SECONDS:
         return None
+    if not devices.allows_session(data.get(devices.FIELD, devices.empty_policy()), session):
+        return None
     return session
 
 
@@ -559,7 +593,9 @@ def refresh_session_cookie(data):
     """Slide the expiry for active devices once a session is past half of its lifetime."""
     session = read_session_cookie(data)
     if session and SESSION_MAX_AGE_SECONDS and session_now() - session["iat"] > SESSION_MAX_AGE_SECONDS // 2:
-        issue_session_cookie(data, session["id"])
+        issue_session_cookie(data, session["id"], session.get("device", ""))
+        if session.get("device"):
+            set_device_cookie(device_token())
 
 
 def is_trusted_proxy(address):
@@ -590,6 +626,8 @@ def login_throttle_key(account_id):
 
 def api_authentication_error(payload, data):
     """Return a JSON error response when the request is not authenticated, else None."""
+    if data[devices.FIELD]["enabled"]:
+        return json_error("Unauthorized", 403)
     if api_token_matches():
         return None
     if payload.get("id") is None and payload.get("pw") is None:
@@ -609,26 +647,22 @@ def api_authentication_error(payload, data):
 def api_token_matches():
     authorization = request.headers.get("Authorization", "")
     if API_TOKEN and authorization.startswith("Bearer "):
-        return hmac.compare_digest(authorization[7:].strip(), API_TOKEN)
+        return matches_secret(authorization[7:].strip(), API_TOKEN)
     return False
 
 
 def is_api_authenticated(payload, data=None):
     data = data or load_auth_data()
-    if api_token_matches():
-        return True
-
-    request_id = payload.get("id")
-    request_password = payload.get("pw")
-    if not data.get("MY_ID") or not data.get("MY_PW") or request_id is None or request_password is None:
+    if data[devices.FIELD]["enabled"]:
         return False
-    return hmac.compare_digest(str(request_id or ""), str(data.get("MY_ID") or "")) and hmac.compare_digest(
-        str(request_password or ""), str(data.get("MY_PW") or "")
+    return api_token_matches() or (
+        matches_secret(payload.get("id"), data.get("MY_ID")) and matches_secret(payload.get("pw"), data.get("MY_PW"))
     )
+
 
 def safe_next_path(value, fallback="/youtube-dl"):
     value = (value or "").strip()
-    if not value.startswith("/") or value.startswith("//") or any(ord(char) < 32 for char in value):
+    if not value.startswith("/") or value.startswith("//") or "\\" in value or any(ord(char) < 32 for char in value):
         return fallback
     return value
 
@@ -754,7 +788,7 @@ def normalize_media_url(value):
     ))
 
 def cookie_secure_enabled():
-    return os.environ.get("COOKIE_SECURE", "false").lower() == "true"
+    return os.environ.get("COOKIE_SECURE", "false").lower() == "true" or request.urlparts.scheme == "https"
 
 
 def get_request_locale():
@@ -1570,12 +1604,14 @@ def download_output_template(job):
     # Only trusted tokens form a template; user text is always a literal.
     style = job["filename_style"]
     title = job["filename_title"].replace("%", "%%") or ("%(title)s" if style == "default" else "%(title).120B")
-    if style == "channel-title":
+    if job.get("filename_template"):
+        title = download_options.compile_template(job["filename_template"])
+    elif style == "channel-title":
         title = "%(uploader,channel|Unknown).40B - " + title
     elif style == "date-title":
         title = job["filename_date"] + " - " + title
     section = f"__from_{job['section_start']}s" if job["section_mode"] == "from_timestamp" else ""
-    return title + section + "__%(extractor_key)s_%(id)s.%(ext)s"
+    return title + section + download_options.IDENTITY + download_options.EXTENSION
 
 
 def normalize_queue_job(item, restored=False):
@@ -1599,6 +1635,10 @@ def normalize_queue_job(item, restored=False):
     if validate_download_request(url, resolution, resolve_source=False, enforce_source_policy=False):
         return None
     if validate_filename_options(job):
+        return None
+    try:
+        options = download_options.normalize(job, resolution)
+    except ValueError:
         return None
 
     source = str(job.get("source") or "web").strip() or "web"
@@ -1665,6 +1705,7 @@ def normalize_queue_job(item, restored=False):
         "filename_style": job.get("filename_style", "default"),
         "filename_title": job.get("filename_title", "").strip(),
         "filename_date": filename_date,
+        **options,
         "restored": bool(restored or job.get("restored")),
         "force": parse_boolean(job.get("force")),
         "attempts": attempts,
@@ -1701,6 +1742,8 @@ def create_queue_job(
     filename_style="default",
     filename_title="",
     filename_date=None,
+    filename_template=None,
+    yt_dlp_args=None,
 ):
     return normalize_queue_job({
         "id": str(uuid.uuid4()),
@@ -1715,6 +1758,8 @@ def create_queue_job(
         "filename_style": filename_style,
         "filename_title": filename_title,
         "filename_date": filename_date,
+        **({"filename_template": filename_template} if filename_template is not None else {}),
+        **({"yt_dlp_args": yt_dlp_args} if yt_dlp_args is not None else {}),
     })
 
 
@@ -1732,6 +1777,7 @@ def public_queue_job(job, position=None):
         "filename_style": job["filename_style"],
         "filename_title": job["filename_title"],
         "filename_date": job["filename_date"],
+        **download_options.saved(job),
         "restored": job["restored"],
         "playlist_mode": job["playlist_mode"],
         "write_thumbnail": job["write_thumbnail"],
@@ -2176,6 +2222,8 @@ def enqueue_download(
     filename_style="default",
     filename_title="",
     filename_date=None,
+    filename_template=None,
+    yt_dlp_args=None,
 ):
     if validate_download_request(url, resolution, resolve_source=False):
         raise ValueError("Invalid download request")
@@ -2190,6 +2238,8 @@ def enqueue_download(
         filename_style=filename_style,
         filename_title=filename_title,
         filename_date=filename_date,
+        filename_template=filename_template,
+        yt_dlp_args=yt_dlp_args,
     )
     if not job:
         raise ValueError("Invalid download request")
@@ -2821,53 +2871,93 @@ def set_locale():
 
 
 @get('/')
-def dl_queue_list():        
+def dl_queue_list():
     """Displays the login page or redirects to terms page if not accepted."""
     next_path = safe_next_path(request.query.get("next"), "/youtube-dl")
     try:
         data = load_auth_data()
-        if data.get("TERMS_ACCEPTED") != "Y":
-            redirect("/terms?next=" + quote(next_path, safe=""))
-    except Exception as e:
-        print(f"Error checking terms acceptance: {sanitize_diagnostic_text(e)}")
+    except (StateError, OSError):
+        return device_state_error(next_path)
+    if data.get("TERMS_ACCEPTED") != "Y":
         redirect("/terms?next=" + quote(next_path, safe=""))
-        
-    return render_login_page(next_path)
+    return render_login_page(next_path, data=data)
 
-@get('/login', method='POST')
+
+@post('/login')
 def dl_queue_login():
-    data = load_auth_data()
-    req_id = request.forms.get("id")
-    req_pw = request.forms.get("myPw")
-    next_path = safe_next_path(request.forms.get("next"), "/youtube-dl")
+    next_path = safe_next_path(request.forms.getunicode("next"), "/youtube-dl")
+    try:
+        data = load_auth_data()
+    except (StateError, OSError):
+        return device_state_error(next_path)
+    try:
+        validate_browser_origin()
+    except APIError:
+        response.status = 403
+        return render_login_page(next_path, "login.device_origin", data=data)
 
+    req_id = request.forms.getunicode("id")
+    req_pw = request.forms.getunicode("myPw")
     throttle_key = login_throttle_key(req_id)
     delay = login_throttle.retry_after(throttle_key)
     if delay:
         response.status = 429
         response.set_header("Retry-After", str(delay))
-        return render_login_page(next_path, "login.throttled", {"seconds": delay})
+        return render_login_page(next_path, "login.throttled", {"seconds": delay}, data=data)
 
-    credentials_configured = bool(data.get("MY_ID") and data.get("MY_PW"))
-    if credentials_configured and req_id and req_pw and hmac.compare_digest(str(req_id), str(data["MY_ID"])) and hmac.compare_digest(
-        str(req_pw), str(data["MY_PW"])
-    ):
-        login_throttle.record_success(throttle_key)
-        issue_session_cookie(data, req_id)
-        redirect(next_path)
+    access = data.get(devices.FIELD, devices.empty_policy())
+    if not matches_secret(req_id, data["MY_ID"]) or not matches_secret(req_pw, data["MY_PW"]):
+        login_throttle.record_failure(throttle_key)
+        pairing = request.forms.get("pair") == "1" or not devices.current_device(access, device_token())
+        message = "login.device_invalid" if access["enabled"] and pairing else "login.invalid"
+        return render_login_page(next_path, message, data=data)
 
-    login_throttle.record_failure(throttle_key)
-    return render_login_page(next_path, "login.invalid")
+    device_id = ""
+    if access["enabled"]:
+        fields = {key: request.forms.getunicode(key, "") for key in (
+            "device_name", "device_code", "pair", "public_key", "device_challenge", "device_signature",
+        )}
+        try:
+            access, token, device_id = devices.sign_in(
+                APP_STATE_FILE, access["epoch"], device_token(), fields, credential_tag(data), cookie_secure_enabled()
+            )
+        except APIError as error:
+            login_throttle.record_failure(throttle_key)
+            return render_login_page(next_path, "login." + error.code, data=data)
+        except (StateError, OSError):
+            return device_state_error(next_path)
+        data[devices.FIELD] = access
+        if fields["pair"] == "1":
+            close_unregistered_sockets(access)
+        set_device_cookie(token)
+    login_throttle.record_success(throttle_key)
+    issue_session_cookie(data, req_id, device_id)
+    redirect(next_path)
 
 
-def render_login_page(next_path, msg_key="", msg_params=None):
+def device_state_error(next_path):
+    response.status = 503
+    return render_login_page(next_path, "login.device_unavailable", data={})
+
+
+def render_login_page(next_path, msg_key="", msg_params=None, *, data):
+    response.set_header("Cache-Control", "private, no-store")
+    access = data.get(devices.FIELD, devices.empty_policy())
+    pairing = request.query.get("pair") == "1" or request.forms.get("pair") == "1"
+    current = devices.current_device(access, device_token()) if access["enabled"] and not pairing else None
     return render_localized_template(
         "./static/template/login.tpl",
         msg_key=msg_key,
         msg_params=msg_params or {},
         app_version=APP_VERSION,
         next_path=next_path,
-        locale_next="/?next=" + quote(next_path, safe=""),
+        locale_next="/?next=" + quote(next_path, safe="") + ("&pair=1" if pairing else ""),
+        device_mode=access["enabled"],
+        device_registered=bool(current),
+        device_key=current["public_key"] if current else "",
+        device_challenge=devices.challenges.issue(current, "login"),
+        login_id=request.forms.getunicode("id", "")[:128],
+        pairing_name=request.forms.getunicode("device_name", "")[:48],
     )
 
 
@@ -2924,9 +3014,10 @@ def dl_queue_main():
         return render_localized_template(
             "./static/template/index.tpl",
             userNm=data["MY_ID"],
+            preview_scope=preview_scope(data),
             app_version=APP_VERSION,
             locale_next=next_path,
-            shared_url_json=json.dumps(shared_url),
+            shared_url_json=json.dumps(shared_url).replace("<", r"\u003c"),
             page="downloads",
             collection_id="",
         )
@@ -2948,6 +3039,7 @@ def render_dashboard_page(page, collection_id=""):
         page=page,
         collection_id=collection_id,
         userNm=data["MY_ID"],
+        preview_scope=preview_scope(data),
         app_version=APP_VERSION,
         locale_next=next_path,
         shared_url_json='""',
@@ -2970,14 +3062,16 @@ def bearer_authenticated():
     parts = authorization.split()
     if len(parts) != 2 or parts[0].casefold() != "bearer":
         return False
+    if load_auth_data()[devices.FIELD]["enabled"]:
+        return False
     supplied = parts[1]
     if API_TOKEN and hmac.compare_digest(supplied.encode("utf-8"), API_TOKEN.encode("utf-8")):
         return {"access": "manage", "collection_ids": None}
     return connections_store.authenticate(supplied)
 
 
-def validate_browser_origin():
-    if request.method in {"GET", "HEAD", "OPTIONS"}:
+def validate_browser_origin(*, websocket=False):
+    if not websocket and request.method in {"GET", "HEAD", "OPTIONS"}:
         return
     fetch_site = request.headers.get("Sec-Fetch-Site", "").casefold()
     if fetch_site == "cross-site":
@@ -3005,7 +3099,14 @@ def api_v1(cookie_only=False, bearer_only=False):
             response.set_header("Cache-Control", "no-store")
             response.set_header("Pragma", "no-cache")
             try:
-                cookie = False if bearer_only or request.headers.get("Authorization") else is_cookie_authenticated()
+                cookie = False
+                if not bearer_only and not request.headers.get("Authorization"):
+                    data = load_auth_data()
+                    session = read_session_cookie(data)
+                    if session:
+                        cookie = True
+                        request.environ["ydlnas.auth"] = data
+                        request.environ["ydlnas.session"] = session
                 if cookie_only:
                     authenticated = cookie
                 else:
@@ -3048,6 +3149,69 @@ def v1_payload():
     return payload
 
 
+@get("/youtube-dl/api/v1/session")
+def session_status():
+    response.set_header("Cache-Control", "private, no-store")
+    return {"authenticated": is_cookie_authenticated()}
+
+
+@get("/youtube-dl/api/v1/devices")
+@api_v1(cookie_only=True)
+def list_devices():
+    return devices.describe(request.environ["ydlnas.auth"][devices.FIELD], device_token())
+
+
+@post("/youtube-dl/api/v1/devices")
+@api_v1(cookie_only=True)
+def manage_devices():
+    data = request.environ["ydlnas.auth"]
+    session = request.environ["ydlnas.session"]
+    if request.content_type != "application/json" or not isinstance(request.json, dict):
+        raise APIError("json_body_required", 415)
+    fields = request.json
+    key = login_throttle_key(data["MY_ID"])
+    delay = device_throttle.retry_after(key)
+    if delay:
+        response.set_header("Retry-After", str(delay))
+        raise APIError("throttled", 429)
+    if not isinstance(fields.get("password"), str) or not matches_secret(fields["password"], data["MY_PW"]):
+        device_throttle.record_failure(key)
+        raise APIError("invalid_password", 403)
+    device_throttle.record_success(key)
+    access, token, code = devices.manage(
+        APP_STATE_FILE, session, device_token(), fields, credential_tag(data), cookie_secure_enabled()
+    )
+    data[devices.FIELD] = access
+    result = devices.describe(access, token)
+    if code:
+        result["invite_code"] = code
+    action = fields["action"]
+    if action == "register":
+        set_device_cookie(token)
+    if action == "disable":
+        response.delete_cookie(devices.COOKIE, path="/")
+    if action in ("enable", "disable"):
+        issue_session_cookie(data, session["id"], result["current_id"])
+    if action in ("enable", "disable", "revoke"):
+        close_unregistered_sockets(access)
+    return result
+
+
+def close_unregistered_sockets(access):
+    for ws, session in list(socket_sessions.items()):
+        if devices.allows_session(access, session):
+            continue
+        download_manager.remove_client(ws)
+        if ws_addr.wsClassVal is ws:
+            ws_addr.wsClassVal = None
+        try:
+            if not ws.closed:
+                ws.close()
+        except (WebSocketError, OSError, RuntimeError):
+            # A peer already closing cannot undo a committed access change.
+            pass
+
+
 @get("/youtube-dl/api/v1/capabilities")
 @api_v1()
 def v1_capabilities():
@@ -3060,6 +3224,7 @@ def v1_capabilities():
         "commit_timeout_seconds": COMMIT_TIMEOUT_SECONDS,
         "features": ["collections", "preview_commit", "date_policy", "connection_tokens", "safe_relative_paths", "library_pagination", "subtitle_search", "search_only_connections"],
         "access": request.environ["ydlnas.connection"]["access"],
+        "download_options": download_options.capabilities(),
         "search": {"local_only": True, "max_query_characters": 200, "max_results": 50,
                    "max_subtitle_bytes": 2 * 1024 * 1024, "timestamp_basis": "downloaded_or_mounted_modified"},
         "direct_urls_only": True,
@@ -3179,7 +3344,8 @@ def get_download_snapshot():
 @api_v1()
 def v1_enqueue():
     payload = v1_payload()
-    if set(payload) - {"url", "resolution", "force", "playlist_mode", "write_thumbnail", "section_mode", "client", "client_version", "filename_style", "filename_title"}:
+    if set(payload) - {"url", "resolution", "force", "playlist_mode", "write_thumbnail", "section_mode", "client", "client_version", "filename_style", "filename_title",
+                       "filename_template", "yt_dlp_args"}:
         raise APIError("invalid_download_options")
     url, resolution = payload.get("url"), payload.get("resolution", "best")
     for error in (
@@ -3190,6 +3356,10 @@ def v1_enqueue():
     ):
         if error:
             raise APIError(get_error_details(error)[0] or "invalid_request")
+    try:
+        options = download_options.normalize(payload, resolution)
+    except ValueError as error:
+        raise APIError(get_error_details(str(error))[0]) from None
     result = enqueue_download(
         url, resolution, "api",
         force=parse_boolean(payload.get("force")),
@@ -3198,6 +3368,7 @@ def v1_enqueue():
         section_mode=normalize_section_mode(payload.get("section_mode")),
         filename_style=payload.get("filename_style", "default"),
         filename_title=payload.get("filename_title", ""),
+        **options,
     )
     receipt = build_queue_receipt(result, resolution, client="api-v1")
     if receipt.get("blocked"):
@@ -3267,12 +3438,17 @@ def v1_batch(batch_id):
 @get("/youtube-dl/api/v1/connections")
 @api_v1(cookie_only=True)
 def v1_connections():
-    return {"connections": connections_store.list()}
+    result = {"connections": connections_store.list()}
+    if request.environ["ydlnas.auth"][devices.FIELD]["enabled"]:
+        result["devices_only"] = True
+    return result
 
 
 @post("/youtube-dl/api/v1/connections")
 @api_v1(cookie_only=True)
 def v1_create_connection():
+    if request.environ["ydlnas.auth"][devices.FIELD]["enabled"]:
+        raise APIError("devices_only", 403)
     payload = v1_payload()
     if set(payload) - {"name", "access", "collection_ids"}:
         raise APIError("invalid_connection")
@@ -3305,14 +3481,24 @@ def v1_mcp_auth():
 @get('/health')
 def health_check():
     response.content_type = "application/json"
-    storage = get_storage_status()
     unavailable = shutdown_event.is_set() or worker_failed_event.is_set()
-    response.status = 503 if unavailable else 200
     response.set_header("Cache-Control", "no-store")
-    return {
+    try:
+        data = load_auth_data()
+        restricted = data[devices.FIELD]["enabled"] and not is_cookie_authenticated(data)
+    except (OSError, StateError):
+        restricted = unavailable = True
+    response.status = 503 if unavailable else 200
+    summary = {
         "status": "unavailable" if unavailable else "ok",
         "app": "youtube-dl-nas",
         "version": APP_VERSION,
+    }
+    if restricted:
+        return summary
+    storage = get_storage_status()
+    return {
+        **summary,
         "queue_count": dl_q.qsize(),
         "queue": {
             "persistent": True,
@@ -3356,6 +3542,57 @@ def share_target():
     queue_shared_url(shared_url)
 
 
+@get('/youtube-dl/mobile/Review-on-NAS.shortcut')
+def apple_browser_shortcut():
+    _, error_response = require_cookie_auth()
+    if error_response:
+        return error_response
+    return static_file("Review-on-NAS.shortcut", root=mobile_share.ROOT / "integrations/apple-shortcuts",
+                       mimetype="application/octet-stream", download=True)
+
+
+@get('/youtube-dl/mobile/android.zip')
+def browser_shortcut():
+    _, error_response = require_cookie_auth()
+    if error_response:
+        return error_response
+    parts = request.urlparts
+    try:
+        archive = mobile_share.android_archive(f"{parts.scheme}://{parts.netloc}")
+    except ValueError:
+        return json_error("Invalid dashboard origin", 400)
+    response.content_type = "application/zip"
+    response.set_header("Content-Disposition", f'attachment; filename="{mobile_share.FILENAME}"')
+    response.set_header("Cache-Control", "private, no-store")
+    return archive
+
+
+@get('/youtube-dl/review')
+def phone_review():
+    response.set_header("Cache-Control", "no-store")
+    response.set_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; form-action 'self'; "
+                        "base-uri 'none'; frame-ancestors 'none'")
+    return render_localized_template("./static/template/review.tpl", app_version=APP_VERSION)
+
+
+@post('/youtube-dl/review')
+def phone_review_handoff():
+    try:
+        validate_browser_origin()
+    except APIError as error:
+        return json_error("Cross-origin request rejected", error.status)
+    text = (request.forms.getunicode("text") or "").strip()
+    shared_url = text if SHARED_URL_PATTERN.fullmatch(text) else extract_shared_url(text)
+    if shared_url:
+        shared_url = shared_url.partition("#")[0]
+        try:
+            if urlsplit(shared_url).username is not None:
+                redirect("/youtube-dl?shared=invalid")
+        except ValueError:
+            redirect("/youtube-dl?shared=invalid")
+    return open_for_review(shared_url)
+
+
 @get('/youtube-dl/bookmarklet')
 def bookmarklet_handoff():
     """Desktop bookmarklet entry: show the page URL for review, never queue it.
@@ -3372,6 +3609,10 @@ def bookmarklet_handoff():
         shared_url = page_url
     else:
         shared_url = extract_shared_url(page_url, request.query.getunicode("text"), request.query.getunicode("title"))
+    return open_for_review(shared_url)
+
+
+def open_for_review(shared_url):
     if not shared_url:
         redirect("/youtube-dl?shared=missing")
     if len(shared_url.encode("utf-8")) > BOOKMARKLET_URL_MAX_BYTES:
@@ -3505,6 +3746,10 @@ def q_put():
     if section_error:
         return json_error(section_error, 400)
 
+    try:
+        options = download_options.normalize(payload, resolution)
+    except ValueError as error:
+        return json_error(str(error), 400)
     result = enqueue_download(
         url,
         resolution,
@@ -3516,6 +3761,7 @@ def q_put():
         section_mode=normalize_section_mode(section_mode),
         filename_style=payload.get("filename_style", "default"),
         filename_title=payload.get("filename_title", ""),
+        **options,
     )
     receipt = build_queue_receipt(result, resolution, client="web")
     if receipt.get("blocked"):
@@ -3617,6 +3863,10 @@ def q_put_rest():
             "options": ["full", "from_timestamp"],
         })
 
+    try:
+        options = download_options.normalize(payload, resolution)
+    except ValueError as error:
+        return json_error(str(error), 400)
     result = enqueue_download(
         url,
         resolution,
@@ -3628,6 +3878,7 @@ def q_put_rest():
         section_mode=normalize_section_mode(section_mode),
         filename_style=payload.get("filename_style", "default"),
         filename_title=payload.get("filename_title", ""),
+        **options,
     )
     receipt = build_queue_receipt(result, resolution, client=client)
     if receipt.get("blocked"):
@@ -3793,6 +4044,10 @@ def retry_history_item(uuid):
         return json_error(validation_error, 400)
 
     extra_options = {"_collection_context": collection_context} if collection_context else {}
+    try:
+        extra_options.update(download_options.normalize(retry_request, resolution))
+    except ValueError as error:
+        return json_error(str(error), 400)
     result = enqueue_download(
         url,
         resolution,
@@ -4055,6 +4310,11 @@ def build_youtube_dl_cmd(item):
         "--paths", f"temp:{os.path.join(home, '.incomplete')}",
         "-o", output_template,
     ]
+    # Only canonical allowlisted arguments survived normalize_queue_job.
+    overrides = job.get("yt_dlp_args", [])
+    cmd.extend(overrides)
+    if "--embed-metadata" in overrides:
+        cmd.append("--no-embed-info-json")
     policy = job["date_policy"]
     if policy is not None:
         cmd.append("--no-match-filter")
@@ -4187,6 +4447,7 @@ def build_completed_history_item(job, output_info, fallback, item_uuid=None):
         "filename_style": job["filename_style"],
         "filename_title": job["filename_title"],
         "filename_date": job["filename_date"],
+        **download_options.saved(job),
         "channel": channel,
         "thumbnail": output_info.get("thumbnail") or fallback.get("thumbnail") or "",
         "thumbnail_file": thumbnail_file,
@@ -4248,6 +4509,7 @@ def download(item):
             'filename_style': job["filename_style"],
             'filename_title': job["filename_title"],
             'filename_date': job["filename_date"],
+            **download_options.saved(job),
             'progress': transfer.state['progress'],
             'source': job["source"],
             'restored': job["restored"],
@@ -4701,7 +4963,11 @@ def serve_thumbnail(uuid):
 def websocket_handler(ws):
     if ws is None:
         abort(400, "WebSocket upgrade required")
-    session = read_session_cookie(load_auth_data())
+    try:
+        validate_browser_origin(websocket=True)
+        session = read_session_cookie(load_auth_data())
+    except (APIError, StateError, OSError):
+        session = None
     if session is None:
         ws.close()
         return
@@ -4722,6 +4988,7 @@ def websocket_handler(ws):
                 return
 
     watchdog = gevent.spawn(close_when_session_ends)
+    socket_sessions[ws] = session
     try:
         # Add new client (including history auto-restoration)
         download_manager.add_client(ws)
@@ -4755,6 +5022,7 @@ def websocket_handler(ws):
         print(f"WebSocket error: {sanitize_diagnostic_text(e)}")
     finally:
         watchdog.kill()
+        socket_sessions.pop(ws, None)
         # Disconnect the client
         download_manager.remove_client(ws)
         if ws_addr.wsClassVal == ws:

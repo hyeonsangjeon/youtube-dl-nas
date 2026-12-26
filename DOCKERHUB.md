@@ -9,12 +9,13 @@
 
 An authenticated, NAS-friendly `yt-dlp` download queue for video, audio, and subtitles. Run it on Synology, another NAS, or any Docker host and manage downloads from a responsive web dashboard.
 
-**Current release:** `26.1224` · **Architectures:** `linux/amd64`, `linux/arm64`
+**26.1227** for `linux/amd64` and `linux/arm64`
 
-**Fixed in this release** — Downloads that appeared stuck at 5% now show
-live transfer progress. The dashboard combines video and audio sizes when
-available and shows when files are merging or being saved. Keep your existing
-volumes and settings when upgrading.
+Register trusted browsers, review phone shares without storing your password
+in a shortcut, paste up to 20 links or build a custom filename. Your existing
+login and volume mounts work unchanged. See the
+[upgrade instructions](https://hyeonsangjeon.github.io/youtube-dl-nas/operations/#upgrade)
+and [download options](https://hyeonsangjeon.github.io/youtube-dl-nas/api/).
 
 ![Popo follows a simulated transfer in the dashboard](https://raw.githubusercontent.com/hyeonsangjeon/youtube-dl-nas/master/pic/popo-queue.gif)
 
@@ -112,7 +113,7 @@ for the previous release's checks and native-client coverage.
 The desktop and mobile dashboards below use sample media.
 
 <img src="https://raw.githubusercontent.com/hyeonsangjeon/youtube-dl-nas/master/pic/harbor-desktop.webp" alt="Daytime desktop dashboard" width="72%">
-<img src="https://raw.githubusercontent.com/hyeonsangjeon/youtube-dl-nas/master/pic/harbor-mobile-night.webp" alt="Nighttime mobile dashboard" width="25%">
+<img src="https://raw.githubusercontent.com/hyeonsangjeon/youtube-dl-nas/master/pic/harbor-mobile-night.webp" alt="Nighttime mobile dashboard" width="23.3%">
 
 ## Persistent Paths
 
@@ -162,6 +163,17 @@ docker compose up -d
 
 ## Mobile Sharing
 
+**Review on NAS** opens the link in a browser for confirmation. Under
+**Options → Share through your browser**, choose Android or iPhone. This
+works with both sign-in modes. Use HTTPS for browser keys. On HTTP over
+the LAN, only a cookie identifies the registered browser.
+
+Enabling **Trusted devices only** signs other sessions out and pauses direct
+API shortcuts, bearer tokens and MCP. [Register a second browser](https://hyeonsangjeon.github.io/youtube-dl-nas/dashboard/#trusted-devices)
+before clearing site data.
+
+### Automatic options with default password sign-in
+
 - **Android + HTTPS:** install the dashboard as a PWA and share links to **youtube-dl NAS**.
 - **Android + local HTTP:** import the HTTP Shortcuts template and run **1. Configure NAS** once.
 - **iPhone / iPad:** install the signed **Download to NAS** Shortcut.
@@ -173,15 +185,15 @@ Open the [English/Korean mobile setup guide](https://hyeonsangjeon.github.io/you
 | Tag | Use |
 | --- | --- |
 | `latest` | Current verified stable release |
-| `26.1224` | Current pinned release |
-| `26.1221` | Previous release |
+| `26.1227` | Current pinned release |
+| `26.1224` | Previous release |
 | `sha-<commit>` | Immutable build for a specific Git commit |
 | `v0_1` | Historical versioned Docker release from November 2018 |
 
-Both current tags publish OCI manifests for AMD64 and ARM64. Pin `26.1224` when reproducibility matters; use `latest` to follow the current stable release.
+Both current tags publish OCI manifests for AMD64 and ARM64. Pin `26.1227` when reproducibility matters. Use `latest` to follow the current stable release.
 
 ```shell
-docker pull modenaf360/youtube-dl-nas:26.1224
+docker pull modenaf360/youtube-dl-nas:26.1227
 ```
 
 ## Health Check

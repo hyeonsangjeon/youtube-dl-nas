@@ -417,7 +417,20 @@ def test_download_form_order_and_accessible_tools(locale):
     assert pause["aria-label"] == t("activity.pause_motion")
     assert pause.get_text(strip=True) == t("activity.motion")
     assert [el["id"] for el in page.select(".composer-grid :is(input, select, button)")] == [
-        "url", "selResolution", "selSubtitleLanguage", "send",
+        "url", "open-link-list", "selResolution", "selSubtitleLanguage", "send",
+    ]
+    trigger = page.select_one("#open-link-list")
+    assert trigger["aria-label"] == t("links.heading")
+    assert trigger["type"] == "button" and trigger["aria-haspopup"] == "dialog"
+    review = page.select_one("dialog#" + trigger["aria-controls"])
+    assert review.find_parent("form") is None
+    assert review.select_one("#" + review["aria-labelledby"]).get_text(strip=True) == t("links.heading")
+    assert review.select_one("#link-list-submit[disabled]")
+    assert page.select_one('#storage-toggle[aria-controls="storage-details"][aria-expanded="false"]')
+    assert page.select_one("#storage-details[hidden]")
+    assert page.select_one('#selResolution option[value="best"]').get_text(strip=True) == t("composer.best")
+    assert [group["label"] for group in page.select("#selResolution optgroup")] == [
+        t("composer.video"), t("composer.audio"), t("composer.subtitle")
     ]
     assert page.select_one("#subtitleLanguageContainer").has_attr("hidden")
     assert [el["data-download-mode"] for el in page.select('.mode-tabs [aria-pressed="true"]')] == ["video"]
@@ -446,3 +459,63 @@ def test_new_connections_default_to_labeled_read_only_access_in_each_locale(loca
     for control in ("connection-name", "connection-access", "connection-collection"):
         assert page.select_one("#" + control).find_parent("label").select_one("span").get_text(strip=True)
     assert t("connect.search_privacy") in page.get_text()
+
+
+@pytest.mark.parametrize("page,collection_id", WORKSPACE_ROUTES)
+@pytest.mark.parametrize("locale", ["en", "ko-KR", "pl-PL", "zh-CN"])
+def test_trusted_device_dialog_is_localized_and_outside_download_forms(page, collection_id, locale):
+    from i18n import get_translator
+
+    t = get_translator(locale)
+    doc = BeautifulSoup(render_workspace(page, collection_id, locale), "html.parser")
+    trigger = doc.select_one("#devices-open")
+    assert trigger["type"] == "button"
+    assert trigger["aria-label"] == t("devices.open")
+    assert trigger["aria-haspopup"] == "dialog"
+    # Banner preferences continue to use the username alone.
+    assert trigger.select_one(".user-chip").get_text(strip=True) == "demo-user"
+
+    dialog = doc.find("dialog", id=trigger["aria-controls"])
+    assert dialog.find_parent("form") is None
+    assert dialog.find(id=dialog["aria-labelledby"]).get_text(strip=True) == t("devices.title")
+    assert dialog.find(id="devices-impact").get_text(strip=True) == t("devices.impact")
+    assert dialog.find(id="devices-recovery").summary.get_text(strip=True) == t("devices.recovery")
+    password = dialog.select_one("#devices-password")
+    assert password["type"] == "password"
+    assert password["autocomplete"] == "current-password"
+    assert password.has_attr("required")
+    assert password.find_parent("form")["method"] == "post"
+    assert dialog.select_one("#devices-code").has_attr("readonly")
+    scripts = [tag["src"].partition("?")[0].split("/")[-1] for tag in doc.select("script[src]")]
+    for helper in ("device-name.js", "device-keys.js"):
+        assert scripts.index(helper) < scripts.index("trusted-devices.js")
+
+
+def test_workspace_session_checks_are_lightweight_and_stop_when_hidden():
+    result = run_javascript("""
+const { pollWorkspace } = require(process.argv[1] + '/workspace.js');
+function simulate(page) {
+    const actions = [];
+    let tick;
+    const win = {
+        document: { visibilityState: 'visible' },
+        dispatchEvent: event => actions.push(event.type),
+        setInterval: (fn, ms) => { tick = fn; actions.push(ms); }
+    };
+    const state = {};
+    pollWorkspace(win, page, state, () => actions.push('refresh'));
+    tick(); tick(); tick();
+    win.document.visibilityState = 'hidden';
+    tick(); tick(); tick();
+    win.document.visibilityState = 'visible';
+    state.mutating = true;
+    tick();
+    return actions;
+}
+process.stdout.write(JSON.stringify([simulate('collections'), simulate('ai-connect')]));
+""")
+    check = "ydlnas:check-session"
+    assert result == [
+        [5000, "refresh", "refresh", "refresh", check],
+        [5000, check, check, "refresh", check],
+    ]

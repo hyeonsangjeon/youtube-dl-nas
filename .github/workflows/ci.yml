@@ -22,10 +22,10 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
       - name: Python compile check
-        run: python -m py_compile youtube-dl-server.py transfer_progress.py upd_schedule.py runtime.py mcp_server.py collections_backend.py login_throttle.py queue_runtime.py webhooks.py library_search.py
+        run: python -m py_compile youtube-dl-server.py transfer_progress.py upd_schedule.py runtime.py mcp_server.py collections_backend.py login_throttle.py download_options.py mobile_share.py trusted_devices.py queue_runtime.py webhooks.py library_search.py
       - name: JavaScript syntax check
         run: |
-          for script in static/logical_js/*.js; do
+          for script in static/logical_js/*.js static/pwa/sw.js docs/assets/*.js; do
             node --check "$script"
           done
       - name: Shell and integration asset checks
@@ -34,10 +34,20 @@ jobs:
           python -m json.tool static/pwa/manifest.webmanifest >/dev/null
           python -m json.tool integrations/http-shortcuts/shortcuts.json >/dev/null
           python integrations/apple-shortcuts/build_shortcut.py --check
+          python integrations/apple-shortcuts/build_shortcut.py --browser --check
           unzip -t integrations/http-shortcuts/youtube-dl-nas-http-shortcut.zip
+          unzip -t integrations/http-shortcuts/youtube-dl-nas-browser.zip
+      - name: Ensure real split-stream and merge tests can run
+        run: |
+          if ! command -v ffmpeg || ! command -v ffprobe; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version
+          ffprobe -version
       - name: HTTP regression tests
         run: |
           mkdir -p .ci-test-scratch
-          TMPDIR="$PWD/.ci-test-scratch" pytest -q --basetemp="$PWD/.ci-test-scratch/pytest"
+          TMPDIR="$PWD/.ci-test-scratch" pytest -q -rs --basetemp="$PWD/.ci-test-scratch/pytest"
       - name: Docker Compose validation
         run: docker compose --env-file .env.example config --quiet

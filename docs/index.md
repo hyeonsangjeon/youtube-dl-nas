@@ -1,6 +1,6 @@
 ---
 layout: harbor
-release: "26.1224"
+release: "26.1227"
 title: youtube-dl NAS Guides
 image:
   path: /assets/popo-social-day.jpg
@@ -30,7 +30,8 @@ image:
 - [Dashboard guide](dashboard/) · [한국어](dashboard/ko.html)
 - [Search saved subtitles](dashboard/#search-subtitle-content)
 - [Collections and AI clients](mcp/)
-- [Read-only AI connections](mcp/#local-content-search)
+- [Register trusted browsers](dashboard/#trusted-devices)
+- [File naming and API options](api/)
 
 </section>
 <section markdown="1">
@@ -39,11 +40,11 @@ image:
 ## [Share from your phone](mobile/)
 
 - [Watch the 25-second demo](mobile/#demo)
-- [Android setup](mobile/#android-on-https)
+- [Android setup](mobile/#android)
 - [iPhone and iPad setup](mobile/#iphone-and-ipad)
 - [모바일 공유 설정](mobile/ko.html)
 
 </section>
 
-Shared links and credentials go directly from your phone to your NAS.
+Choose **Review on NAS** to share links without saving your password in a shortcut.
 The dashboard uses your browser language and supports English, Korean, Simplified Chinese and Polish.

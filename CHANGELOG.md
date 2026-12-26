@@ -2,6 +2,55 @@
 
 All notable changes to this project are documented here.
 
+## 26.1227 - 2026-12-27
+
+### Added
+
+- **Trusted devices only** is optional. Register up to 20 browser profiles
+  with your existing account. Use a single-use eight-digit code valid for
+  ten minutes to add another browser. Rename or remove it from **Devices**.
+  Use HTTPS for a browser key at sign-in. A plain HTTP LAN address relies
+  on a cookie. Registration identifies a browser profile, not a hardware ID.
+- **Review on NAS** opens the shared link in your browser for confirmation.
+  The signed iPhone and iPad shortcut and Android HTTP Shortcuts import
+  need only the NAS address. Find both in **Options → Share through your
+  browser** or the [mobile guide](https://hyeonsangjeon.github.io/youtube-dl-nas/mobile/).
+- Paste up to 20 direct links, choose which ones to send, see individual
+  results and retry unfinished rows. Playlist and channel links still
+  require a separate scope choice.
+- Build a filename from fields and check a sample before downloading.
+  [Discussion #81](https://github.com/hyeonsangjeon/youtube-dl-nas/discussions/81)
+  prompted support for `filename_template` and selected `yt_dlp_args`,
+  including `-o`, rate limits and retries. The NAS controls directories,
+  IDs and extensions. See [API examples](https://hyeonsangjeon.github.io/youtube-dl-nas/api/).
+  Single MCP downloads accept the template field.
+- Jump ten seconds, adjust playback speed and optionally remember where
+  you stopped on this browser. A subtitle match opens at its cue.
+
+### Changed
+
+- Refreshed sign-in, pairing, the download form and library in all four
+  languages. The activity panel expands to show storage usage. Filters
+  and queue actions fit narrow screens.
+- Reopening the dashboard reconnects to the live progress indicator without
+  showing a second, outdated percentage in a notification.
+- The browser no longer caches full download history and search terms in
+  local storage. Optional playback positions use identifiers scoped to the
+  account and installation. They contain no media titles or URLs.
+- [SECURITY.md](SECURITY.md) links directly to private reporting and
+  explains how to request a private contact if the button is missing.
+
+### Upgrade notes
+
+- Keep the download and metadata mounts. Password sign-in remains the
+  default. Existing shortcuts, update policies and network settings are
+  unchanged. The image includes the Python dependency for browser keys.
+- Enabling trusted devices ends other sessions and pauses direct REST
+  shortcuts, bearer tokens and MCP. Use **Review on NAS** with a registered
+  browser. Turning the restriction off clears registrations and re-enables
+  existing integrations. See [operator recovery](https://hyeonsangjeon.github.io/youtube-dl-nas/operations/#trusted-device-recovery)
+  if all registered browsers become unavailable.
+
 ## 26.1224 - 2026-12-24
 
 ### Fixed

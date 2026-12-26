@@ -1,0 +1,63 @@
+.phone-share {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: var(--workspace-tint);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.55;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.phone-share[open] { padding-bottom: 16px; }
+.phone-share [hidden] { display: none; }
+.phone-share summary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--teal);
+  min-height: 48px;
+  list-style: none;
+  font-weight: 750;
+  cursor: pointer;
+}
+.phone-share summary::-webkit-details-marker { display: none; }
+.phone-share summary svg:last-child { margin-inline-start: auto; }
+.phone-share[open] summary svg:last-child { transform: rotate(180deg); }
+.phone-share p, .phone-share li, .phone-share small { word-break: keep-all; }
+.phone-share p { color: var(--muted); margin: 0 0 14px; }
+.phone-share-grid {
+  display: grid;
+  grid-template-columns: minmax(10em, 1fr) minmax(0, 3fr);
+  gap: 12px;
+}
+.phone-share-grid .form-field { margin: 0; gap: 6px; }
+.phone-share-grid label { font-weight: 700; margin: 0; }
+.phone-address { display: flex; align-items: stretch; gap: 6px; }
+.phone-address input[readonly] { cursor: text; min-width: 0; color: var(--ink); background-color: var(--surface); }
+.phone-share ol { padding-inline-start: 22px; margin: 16px 0 4px; }
+.phone-share li { margin-bottom: 5px; text-wrap: pretty; }
+.phone-share li::marker { color: var(--teal); font-weight: 750; }
+.phone-share :is(button, .phone-install) {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 8px 14px;
+  min-height: 44px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--teal);
+  font-size: 14px;
+  font-weight: 700;
+  border-radius: 10px;
+}
+.phone-share .phone-install { margin: 8px 10px 0 0; }
+.phone-share small { display: inline-block; margin-top: 8px; }
+.phone-share :is(button, .phone-install):hover { border-color: currentColor; }
+@media (max-width: 620px) {
+  .phone-share-grid { grid-template-columns: minmax(0, 1fr); }
+  .phone-share { padding-inline: 12px; }
+  .phone-share :is(button, .phone-install) { padding-inline: 10px; }
+}

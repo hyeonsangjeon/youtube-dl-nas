@@ -1,96 +1,62 @@
 /**
- * @fileOverview Client-side logic for a YouTube download web application.
- * This file manages the WebSocket connection and reconnection logic, state restoration and saving via localStorage,
- * dynamic UI updates for download history, progress display, and user notifications.
- *
- * @global {boolean} thdYn - Flag indicating if the history has been restored or a download has been completed.
- * @global {WebSocket|null} wsEventBus - WebSocket connection instance used for communication.
- * @global {string|null} sessionId - Session identifier, if applicable.
- * @global {number} reconnectAttempts - Number of current WebSocket reconnection attempts.
- * @global {number} maxReconnectAttempts - Maximum allowed WebSocket reconnection attempts.
- * @global {number} reconnectDelay - Delay duration (in milliseconds) between reconnection attempts.
- *
- * @function connectWebSocket
- * @description Initializes the WebSocket connection to the server. Reuses an existing open connection if available,
- *              otherwise creates a new connection. On connection, requests download history and resets reconnection parameters.
- *
- * @function attemptReconnect
- * @description Attempts to reconnect to the WebSocket server using an exponential backoff strategy, stopping after a maximum number of attempts.
- *
- * @function saveLocalState
- * @description Saves the current download history and the timestamp of the last update into localStorage.
- *
- * @function restoreLocalState
- * @description Restores the download history from localStorage if the saved state is less than 24 hours old and updates the UI.
- *
- * @function getDownloadHistory
- * @description Extracts download history entries from the DOM and returns them as an array of history objects.
- *
- * @function restoreDownloadHistory
- * @description Populates the UI download history table with previously saved history items. Generates a unique UUID if one is not provided.
- *
- * @function generateUuid
- * @description Generates a unique identifier (UUID) using a pseudo-random number algorithm.
- * @returns {string} A generated UUID string.
- *
- * @function addHistoryItem
- * @description Creates a UUID and calls addHistoryItemWithUuid to insert a new history item into the UI.
- *
- * @function addHistoryItemWithUuid
- * @description Adds a new download history item to the UI with proper escaping and download URL generation.
- * @param {string} resolution - The resolution tag used for the download.
- * @param {string} channel - The name of the YouTube channel.
- * @param {string} title - The title of the video.
- * @param {string} uuid - Unique identifier for the history item.
- * @param {string} [filepath] - Optional file path of the downloaded file.
- * @param {string} [filename] - Optional name of the downloaded file.
- *
- * @function addMessage
- * @description Displays a notification message on the UI with an appropriate alert style. Supports auto-hiding after a timeout.
- * @param {string} message - The message content to be displayed.
- * @param {string} [type='info'] - The type of alert (e.g., 'info', 'warning', 'success', 'error').
- * @param {boolean} [autoHide=true] - Flag to determine if the message should disappear automatically.
- * @returns {string} The unique identifier for the created message element.
- *
- * @function clearMessages
- * @description Removes all
- *
- * @function messagesTxt
- * @description Processes incoming messages, determines the message type, and updates the UI accordingly.
- *              It handles various types such as history restoration, download progress, and UI updates for the title,
- *              channel, and thumbnail.
- * @param {string} msg - The raw message string received via the WebSocket.
- *
- * @function getResolutionClass
- * @description Determines a CSS class for the resolution tag based on the provided resolution string.
- * @param {string} resolution - The resolution string (e.g., '1080p', '720p', 'audio').
- * @returns {string} A CSS class name corresponding to the resolution.
- *
- * @function showConfirmModal
- * @description Renders a modal dialog to confirm critical actions like deletion or clearing of history.
- * @param {string} title - The title of the confirm modal.
- * @param {string} message - The message body for the confirm modal.
- * @param {Function} onConfirm - Callback function to execute if the user confirms the action.
- *
- * @function clearAllHistory
- * @description Sends an AJAX request to clear all download history from the server and updates the UI accordingly.
- *
- * @function deleteHistoryItem
- * @description Sends an AJAX request to delete a specific download history item using its UUID and refreshes the UI afterward.
- * @param {string} uuid - The unique identifier for the history item to be deleted.
- *
- * @event DOMContentLoaded
- * @description The initialization function that is executed once the document is ready. It sets up event handlers,
- *              restores local state, initializes the WebSocket connection, and binds click events for sending download
- *              requests, refreshing history, and deleting history items.
+ * Download dashboard. The authenticated NAS supplies the queue and history.
+ * Keep library contents, media URLs and search text out of browser storage.
  */
-
-var thdYn = false;
 var wsEventBus = null;
-var sessionId = null;
 var reconnectAttempts = 0;
 var maxReconnectAttempts = 5;
 var reconnectDelay = 1000; // 1second
+
+function historyPreferences(storage) {
+    const key = 'youtube-dl-nas.history-prefs.v1';
+
+    function read(name) {
+        try { return JSON.parse(storage.getItem(name)); } catch { return null; }
+    }
+
+    function remove(name) {
+        try { storage.removeItem(name); } catch { /* Browser storage may be disabled. */ }
+    }
+
+    function preferences(data) {
+        const sortFields = ['date', 'title', 'channel', 'quality', 'status'];
+        const statuses = ['all', 'completed', 'file_only', 'failed', 'error', 'unknown'];
+        const types = ['all', 'video', 'audio', 'subtitle', 'file'];
+        return {
+            sort: sortFields.some(field => data?.sort === field + '-asc' || data?.sort === field + '-desc') ?
+                data.sort : 'date-desc',
+            status: statuses.includes(data?.status) ? data.status : 'all',
+            type: types.includes(data?.type) ? data.type : 'all',
+            view: data?.view === 'grid' ? 'grid' : 'list'
+        };
+    }
+
+    function save(data) {
+        try { storage.setItem(key, JSON.stringify(preferences(data))); } catch { /* Keep the current view. */ }
+    }
+
+    function load() {
+        // Older versions used generic keys on shared origins. Only migrate
+        // records matching our old formats and never render their file list.
+        const cache = read('downloadState');
+        if (Array.isArray(cache?.downloadHistory) && Number.isFinite(cache.lastUpdate) &&
+            Object.keys(cache).length === 2) {
+            remove('downloadState');
+        }
+        const legacy = read('historyPrefs');
+        const ours = typeof legacy?.search === 'string' && typeof legacy.sort === 'string' &&
+            typeof legacy.status === 'string' && typeof legacy.type === 'string' &&
+            Object.keys(legacy).every(name => ['sort', 'status', 'type', 'view', 'search'].includes(name));
+        const settings = preferences(read(key) || (ours && legacy));
+        if (ours) {
+            remove('historyPrefs');
+            save(settings);
+        }
+        return { ...settings, search: '' };
+    }
+
+    return { load, save };
+}
 
 function translate(key, values) {
     const catalog = window.YDLNAS_I18N || {};
@@ -147,9 +113,12 @@ $(function () {
 
     let historyRestoreCount = 0;
     let isHistoryRestoring = false;
+    let historyLoaded = false;
     let maxMessages = 5;
     let historyItems = [];
-    let historyPrefs = loadHistoryPrefs();
+    const preferences = historyPreferences(downloadProfileStorage());
+    let historyPrefs = preferences.load();
+    let searchTimer;
     let selectedHistoryUuid = null;
     let historyOverviewOpen = false;
     let historyDrawerReturnFocus = null;
@@ -218,7 +187,7 @@ $(function () {
 
         try {
             wsEventBus = new WebSocket(window.location.protocol.replace('http','ws')+'//'+window.location.host+'/websocket');
-            console.log("WebSocket connecting to: " + window.location.host);
+            console.log("Connecting to WebSocket");
 
             wsEventBus.onopen = function(evt) {
                 console.log("WebSocket opened");
@@ -230,25 +199,20 @@ $(function () {
                 messagesTxt("[MSG], WebSocket connection opened.");
                 fetchStatus();
 
+                // The server sends combined history on every WebSocket open.
                 if (isReconnect) {
                     scheduleDashboardRefresh(50);
                 }
-
-                setTimeout(() => {
-                    if (!isReconnect && wsEventBus && wsEventBus.readyState === WebSocket.OPEN) {
-                        console.log("Requesting history...");
-                        wsEventBus.send('[REQUEST_HISTORY]');
-                    }
-                }, 100);
             }
 
             wsEventBus.onmessage = function(evt) {
-                thdYn = true;
                 messagesTxt(evt.data);
             }
 
             wsEventBus.onclose = function(evt) {
                 console.log("WebSocket closed, attempting to reconnect...");
+                window.dispatchEvent(new Event('ydlnas:check-session'));
+                isHistoryRestoring = false;
                 wsEventBus = null;
                 updateConnectionStatus(translate('connection.reconnecting'), 'pending');
                 messagesTxt("[MSG], Connection lost. Reconnecting...");
@@ -285,39 +249,8 @@ $(function () {
         reconnectDelay = Math.min(reconnectDelay * 1.5, 10000);
     }
 
-    function classifyPlaylistUrl(value) {
-        let parsed;
-        try {
-            parsed = new URL(String(value || '').trim());
-        } catch (error) {
-            return 'single';
-        }
-
-        const host = parsed.hostname.toLowerCase();
-        const path = parsed.pathname.toLowerCase().replace(/\/$/, '');
-        if (host.indexOf('youtube.com') >= 0 || host === 'youtu.be') {
-            const hasVideo = Boolean(parsed.searchParams.get('v')) || host === 'youtu.be' || path.indexOf('/shorts/') === 0;
-            if (parsed.searchParams.get('list')) {
-                return hasVideo ? 'video_playlist' : 'playlist';
-            }
-            if (path === '/playlist') {
-                return 'playlist';
-            }
-            if (/^\/(channel|c|user)\//.test(path) || path.indexOf('/@') === 0) {
-                return 'channel';
-            }
-        }
-        if (['playlist', 'album', 'set'].some((key) => parsed.searchParams.get(key))) {
-            return 'playlist';
-        }
-        if (/(^|\/)(playlist|playlists|channel|channels)(\/|$)/.test(path)) {
-            return 'playlist';
-        }
-        return 'single';
-    }
-
     function updatePlaylistGuard() {
-        const kind = classifyPlaylistUrl($('#url').val());
+        const kind = window.YDLNAS_LINK_LIST.classifyPlaylistUrl($('#url').val());
         const scopeField = $('#playlist-scope-field');
         const badge = $('#playlist-guard-badge');
         const select = $('#playlist-mode');
@@ -493,37 +426,8 @@ $(function () {
         });
     }
 
-    function loadHistoryPrefs() {
-        const defaults = {
-            sort: 'date-desc',
-            status: 'all',
-            type: 'all',
-            search: '',
-            view: 'list'
-        };
-
-        try {
-            const savedPrefs = localStorage.getItem('historyPrefs');
-            const prefs = savedPrefs ? Object.assign(defaults, JSON.parse(savedPrefs)) : defaults;
-            prefs.view = prefs.view === 'grid' ? 'grid' : 'list';
-            return prefs;
-        } catch (error) {
-            console.error("Failed to load history prefs:", error);
-            return defaults;
-        }
-    }
-
-    function cacheHistory(key, value) {
-        try {
-            localStorage.setItem(key, JSON.stringify(value));
-        } catch {
-            // A large library or a private browser can exhaust local storage.
-            // Keep processing the live queue even when the cache is unavailable.
-        }
-    }
-
     function saveHistoryPrefs() {
-        cacheHistory('historyPrefs', historyPrefs);
+        preferences.save(historyPrefs);
     }
 
     function resetHistoryPaging() {
@@ -531,13 +435,13 @@ $(function () {
     }
 
     function applyHistorySearch() {
+        clearTimeout(searchTimer);
         if (subtitleSearchUI.active()) {
             subtitleSearchUI.search();
             return;
         }
         historyPrefs.search = $('#history-search').val();
         resetHistoryPaging();
-        saveHistoryPrefs();
         renderHistory();
     }
 
@@ -557,42 +461,6 @@ $(function () {
         chip.text(label);
         chip.removeClass('status-completed status-failed status-pending');
         chip.addClass(state === 'completed' ? 'status-completed' : state === 'failed' ? 'status-failed' : 'status-pending');
-    }
-
-    function saveLocalState() {
-        const state = {
-            downloadHistory: getDownloadHistory(),
-            lastUpdate: Date.now()
-        };
-        cacheHistory('downloadState', state);
-    }
-
-    function restoreLocalState() {
-        try {
-            const savedState = localStorage.getItem('downloadState');
-            if (savedState) {
-                const state = JSON.parse(savedState);
-
-                if (Date.now() - state.lastUpdate < 24 * 60 * 60 * 1000) {
-                    restoreDownloadHistory(state.downloadHistory);
-                }
-            }
-        } catch (error) {
-            console.error("Failed to restore local state:", error);
-        }
-    }
-
-    function getDownloadHistory() {
-        return historyItems.slice();
-    }
-
-    function restoreDownloadHistory(history) {
-        historyItems = (history || []).map(normalizeHistoryItem);
-        renderHistory();
-        if (historyItems.length > 0) {
-            $(".table-responsive").show();
-            thdYn = true;
-        }
     }
 
     function generateUuid() {
@@ -807,49 +675,29 @@ $(function () {
         `);
     }
 
+    const libraryOrder = new Intl.Collator(appLocale(), { numeric: true });
     function getFilteredHistoryItems() {
-        const searchText = (historyPrefs.search || '').toLowerCase().trim();
-        const filtered = historyItems.filter((item) => {
-            const failedStatuses = ['failed', 'error', 'canceled'];
+        const searchText = historyPrefs.search.normalize('NFKC').toLowerCase().trim();
+        const filtered = historyItems.filter(item => {
             const statusMatches = historyPrefs.status === 'all'
                 || item.status === historyPrefs.status
-                || (historyPrefs.status === 'failed' && failedStatuses.indexOf(item.status) >= 0);
+                || (historyPrefs.status === 'failed' && ['failed', 'error', 'canceled'].includes(item.status));
             const typeMatches = historyPrefs.type === 'all' || item.download_type === historyPrefs.type;
-            const searchTarget = `${item.title || ''} ${item.channel || ''} ${item.filename || ''} ${item.relative_path || ''} ${getMetadataStatusText(item)}`.toLowerCase();
-            const searchMatches = !searchText || searchTarget.indexOf(searchText) >= 0;
-            return statusMatches && typeMatches && searchMatches;
+            if (!statusMatches || !typeMatches) return false;
+            if (!searchText) return true;
+
+            const fields = [item.title || '', item.channel || '', item.filename || '', item.relative_path || '',
+                getMetadataStatusText(item)];
+            return fields.join(' ').normalize('NFKC').toLowerCase().includes(searchText);
         });
 
-        return filtered.sort((a, b) => {
-            if (historyPrefs.sort === 'date-asc') {
-                return getTimestampValue(a.timestamp) - getTimestampValue(b.timestamp);
-            }
-            if (historyPrefs.sort === 'title-asc') {
-                return (a.title || '').localeCompare(b.title || '');
-            }
-            if (historyPrefs.sort === 'title-desc') {
-                return (b.title || '').localeCompare(a.title || '');
-            }
-            if (historyPrefs.sort === 'channel-asc') {
-                return (a.channel || '').localeCompare(b.channel || '');
-            }
-            if (historyPrefs.sort === 'channel-desc') {
-                return (b.channel || '').localeCompare(a.channel || '');
-            }
-            if (historyPrefs.sort === 'quality-asc') {
-                return (a.resolution || '').localeCompare(b.resolution || '');
-            }
-            if (historyPrefs.sort === 'quality-desc') {
-                return (b.resolution || '').localeCompare(a.resolution || '');
-            }
-            if (historyPrefs.sort === 'status-asc') {
-                return (a.status || '').localeCompare(b.status || '');
-            }
-            if (historyPrefs.sort === 'status-desc') {
-                return (b.status || '').localeCompare(a.status || '');
-            }
-            return getTimestampValue(b.timestamp) - getTimestampValue(a.timestamp);
-        });
+        // Sort episode numbers and heights as numbers (720p precedes 1080p).
+        const [key, direction] = historyPrefs.sort.split('-');
+        const field = key === 'quality' ? 'resolution' : key;
+        const sign = direction === 'asc' ? 1 : -1;
+        return filtered.sort((a, b) => sign * (field === 'date'
+            ? getTimestampValue(a.timestamp) - getTimestampValue(b.timestamp)
+            : libraryOrder.compare(a[field] || '', b[field] || '')));
     }
 
     function libraryIcon(name) {
@@ -1028,7 +876,11 @@ $(function () {
             : `<a href="#url">${libraryIcon('plus')}${escapeHtml(translate('composer.heading'))}</a>`;
         return `
             <div class="history-empty-card">
-                <span class="media-tile" aria-hidden="true"></span>
+                <div class="media-stack" aria-hidden="true">
+                    <span class="media-tile icon-audio"></span>
+                    <span class="media-tile icon-video"></span>
+                    <span class="media-tile icon-subtitle"></span>
+                </div>
                 <strong>${escapeHtml(translate(key))}</strong>
                 <p>${escapeHtml(translate(key + '_hint'))}</p>
                 ${action}
@@ -1568,6 +1420,7 @@ $(function () {
     }
 
     function getResolutionText(resolution) {
+        if (resolution === 'best') return translate('composer.best');
         if (resolution === 'compatible-mp4') {
             return translate('composer.compatible_mp4_short');
         }
@@ -1660,6 +1513,7 @@ $(function () {
         else $('#progress-bar').attr('aria-valuenow', info.percent);
         $('#activity-transfer').prop('hidden', !info || !(info.amount || info.bytes || info.speed || info.eta));
         if (!info) {
+            $('#activity-summary').removeClass('sr-only');
             $('#activity-transfer > span').prop('hidden', true).text('');
             return;
         }
@@ -1676,7 +1530,9 @@ $(function () {
         }
         if (info.sizeHint) summary.push(translate(info.sizeHint));
         const finishing = ['merging', 'saving'].includes(data.phase);
-        $('#activity-summary').text(summary.join(' · ') || translate(finishing ? 'activity.processing' : 'activity.in_progress'));
+        // Only surface the summary when it adds information to the live phase badge.
+        $('#activity-summary').toggleClass('sr-only', !summary.length)
+            .text(summary.join(' · ') || translate(finishing ? 'activity.processing' : 'activity.in_progress'));
         return info;
     }
 
@@ -1711,6 +1567,11 @@ $(function () {
     function applyCurrentDownload(downloadData) {
         activityRevision++;
         activeDownload = downloadData;
+        // The worker can start a job immediately after the last queue snapshot.
+        // Remove its pending entry before the next poll.
+        if (activeDownload?.job_id && queueItems.some(item => item.id === activeDownload.job_id)) {
+            updateQueueCount(queueCount, queueItems);
+        }
         syncPreflightCountdown();
         updateActivityPanel(activeDownload);
     }
@@ -1784,28 +1645,39 @@ $(function () {
         statusPollTimer = setInterval(fetchStatus, 5000);
     }
 
-    function updateStorageStatus(storage) {
-        const chip = $('#storage-status');
-        chip.removeClass('storage-ok storage-warning storage-critical storage-unavailable');
-        if (!storage || !storage.available || storage.free_bytes === null || storage.free_bytes === undefined) {
-            chip.text(translate('activity.storage_unavailable'))
-                .addClass('storage-unavailable')
-                .attr('title', translate('activity.storage_unavailable_title'))
-                .prop('hidden', false);
-            return;
-        }
+    $('#storage-toggle').on('click', function() {
+        const expanded = this.getAttribute('aria-expanded') !== 'true';
+        this.setAttribute('aria-expanded', String(expanded));
+        $('#storage-details').prop('hidden', !expanded);
+        if (expanded) document.getElementById('storage-details').scrollIntoView({ block: 'nearest' });
+    });
 
-        const state = ['warning', 'critical'].indexOf(storage.state) >= 0 ? storage.state : 'ok';
-        const free = formatFileSize({ file_exists: true, file_size_bytes: storage.free_bytes });
-        chip.text(translate('activity.storage_free', { free: free }))
-            .addClass(`storage-${state}`)
-            .attr('title', translate(`activity.storage_${state}_title`))
-            .prop('hidden', false);
+    function updateStorageStatus(storage) {
+        const available = storage?.available && Number.isFinite(storage.free_bytes);
+        const state = !available ? 'unavailable' : ['warning', 'critical'].includes(storage.state) ? storage.state : 'ok';
+        const hint = translate(`activity.storage_${state}_title`);
+        const free = available ? translate('activity.storage_free', { free: formatBytes(storage.free_bytes) }) :
+            translate('activity.storage_unavailable');
+        $('#storage-toggle').attr('data-status', state);
+        $('#storage-status').text(free)
+            .removeClass('storage-ok storage-warning storage-critical storage-unavailable')
+            .addClass('storage-' + state).attr('title', hint).prop('hidden', false);
+
+        const known = available && storage.total_bytes > 0 && Number.isFinite(storage.used_bytes);
+        const usage = known ? Math.min(100, Math.max(0, 100 * storage.used_bytes / storage.total_bytes)) : 0;
+        $('#storage-arc').attr('stroke-dasharray', usage + ' 100');
+        $('#storage-details .storage-track').prop('hidden', !known).children().css('width', usage + '%');
+        $('#storage-usage').text(known ? translate('storage.usage', {
+            used: formatBytes(storage.used_bytes), total: formatBytes(storage.total_bytes),
+            percent: new Intl.NumberFormat(appLocale(), { style: 'percent' }).format(usage / 100)
+        }) : '');
+        $('#storage-hint').text(hint);
     }
 
     function updateQueueCount(count, items) {
-        const nextQueueCount = Math.max(0, count || 0);
-        const nextQueueItems = Array.isArray(items) ? items : [];
+        const pending = Array.isArray(items) ? items : [];
+        const nextQueueItems = activeDownload?.job_id ? pending.filter(item => item.id !== activeDownload.job_id) : pending;
+        const nextQueueCount = Math.max(0, (count || 0) - (pending.length - nextQueueItems.length));
         const currentSignature = JSON.stringify(queueItems.map(queueItemSignature));
         const nextSignature = JSON.stringify(nextQueueItems.map(queueItemSignature));
         queueCount = nextQueueCount;
@@ -1908,8 +1780,9 @@ $(function () {
 
         summary.text(translate('queue.waiting', { count: queueItems.length }));
         container.html(queueItems.map(function(item, index) {
-            const position = Number(item.position || index + 1);
+            const position = index + 1;
             const url = String(item.url || translate('queue.request'));
+            const name = item.title || item.filename_title || formatQueueUrl(url);
             const resolution = String(item.resolution || 'best');
             const source = String(item.source || 'web');
             const jobId = String(item.id || '');
@@ -1925,7 +1798,7 @@ $(function () {
                 <div class="queue-item">
                     <span class="queue-position">${position}</span>
                     <div class="queue-item-copy">
-                        <strong title="${escapeAttr(url)}">${escapeHtml(formatQueueUrl(url))}</strong>
+                        <strong title="${escapeAttr(name)}">${escapeHtml(name)}</strong>
                         <span>${escapeHtml(sourceLabel)}</span>
                     </div>
                     <span class="resolution-tag ${getResolutionClass(resolution)}">${escapeHtml(getResolutionText(resolution))}</span>
@@ -1944,7 +1817,9 @@ $(function () {
     function formatQueueUrl(value) {
         try {
             const parsed = new URL(value);
-            const compactPath = `${parsed.hostname}${parsed.pathname}`;
+            let compactPath = parsed.hostname + parsed.pathname;
+            const video = parsed.searchParams.get('v');
+            if (/(^|\.)youtube\.com$/i.test(parsed.hostname) && video) compactPath += '?v=' + video;
             return compactPath.length > 54 ? compactPath.substring(0, 51) + '...' : compactPath;
         } catch (error) {
             return value.length > 54 ? value.substring(0, 51) + '...' : value;
@@ -2136,7 +2011,6 @@ $(function () {
     function messagesTxt(msg) {
         const firstCommaIndex = msg.indexOf(',');
         if (firstCommaIndex === -1) {
-            console.log("Invalid message format:", msg);
             return;
         }
 
@@ -2157,22 +2031,20 @@ $(function () {
                 upsertHistoryItem(historyData, true);
                 historyRestoreCount++;
             } catch (e) {
-                console.error("Error parsing history data:", e, "Raw content:", messageContent);
+                console.error("Error parsing history data.");
             }
 
         } else if (messageType === "[HISTORY_RESTORE_COMPLETE]") {
             console.log(`History restoration completed. Restored ${historyRestoreCount} items.`);
             isHistoryRestoring = false;
+            historyLoaded = true;
             renderHistory();
-            thdYn = historyItems.length > 0;
-            saveLocalState();
 
         } else if (messageType === "[HISTORY_CLEARED]") {
             const hadHistory = historyItems.length > 0;
             historyItems = [];
             selectedHistoryUuid = null;
             renderHistory();
-            saveLocalState();
             fetchHistory({ quiet: true });
             if (hadHistory) {
                 addMessage(translate('message.history_reloaded'), 'warning');
@@ -2185,7 +2057,6 @@ $(function () {
                 selectedHistoryUuid = null;
             }
             renderHistory();
-            saveLocalState();
             if (hadItem) {
                 addMessage(translate('message.history_deleted'), 'info');
             }
@@ -2196,8 +2067,6 @@ $(function () {
                 const completeData = JSON.parse(messageContent);
                 upsertHistoryItem(completeData, false);
                 renderHistory();
-                thdYn = true;
-                saveLocalState();
                 const job = completeData.job_id || completeData.uuid;
                 if (activeDownload && job === (activeDownload.job_id || activeDownload.uuid)) {
                     applyCurrentDownload(null);
@@ -2205,7 +2074,7 @@ $(function () {
                 fetchStatus();
                 showDelivery(completeData);
             } catch (e) {
-                console.error("Error parsing complete message:", e, "Raw content:", messageContent);
+                console.error("Error parsing complete message.");
                 addMessage(translate('message.completion_error'), 'error');
             }
         } else if (messageType === "[HISTORY_UPDATED]") {
@@ -2213,7 +2082,6 @@ $(function () {
                 const historyData = JSON.parse(messageContent);
                 upsertHistoryItem(historyData, false);
                 renderHistory();
-                saveLocalState();
                 applyCurrentDownload(null);
                 fetchStatus();
                 if (historyData.status === 'canceled') {
@@ -2222,30 +2090,16 @@ $(function () {
                     addMessage(translate('message.download_error'), 'error');
                 }
             } catch (error) {
-                console.error("Error parsing history update:", error);
+                console.error("Error parsing history update.");
                 fetchHistory({ quiet: true });
             }
-        } else if (messageType === "[RESTORE_ACTIVE]") {
-            try {
-                const activeData = JSON.parse(messageContent);
-                console.log("Restoring active download:", activeData);
-                applyCurrentDownload(activeData);
-
-                const info = window.YDLNAS_MEDIA_UI.deliveryReadout(activeData, appLocale());
-                if (info?.percent > 0 && activeData.progress < 100) {
-                    const displayTitle = activeData.title && activeData.title.length > 30 ?
-                                       activeData.title.substring(0, 30) + '...' : activeData.title;
-                    addMessage(translate('message.resuming', { title: displayTitle, progress: info.amount }), 'info');
-                }
-            } catch (e) {
-                console.error("Error parsing active download data:", e);
-            }
-
-        } else if (messageType === "[ACTIVE_UPDATED]") {
+        } else if (messageType === "[RESTORE_ACTIVE]" || messageType === "[ACTIVE_UPDATED]") {
+            // Opening a tab only reattaches to the running transfer. Show its live
+            // reading once, without leaving a stale percentage in a second notice.
             try {
                 applyCurrentDownload(JSON.parse(messageContent));
             } catch (error) {
-                console.error('Error parsing active download update:', error);
+                console.error('Error parsing active download update.');
                 fetchStatus();
             }
 
@@ -2263,7 +2117,7 @@ $(function () {
                 fetchStatus();
                 fetchHistory({ quiet: true });
             } catch (error) {
-                console.error('Error parsing duplicate download data:', error);
+                console.error('Error parsing duplicate download data.');
                 fetchStatus();
             }
 
@@ -2293,7 +2147,7 @@ $(function () {
                     renderDelivery(next);
                 }
             } catch (error) {
-                console.error('Error parsing transfer statistics:', error);
+                console.error('Error parsing transfer statistics.');
             }
 
         } else if (messageType === "[MSG]") {
@@ -2332,7 +2186,6 @@ $(function () {
                 addMessage(message, messageType);
             }
 
-            console.log("Message:", message);
 
         } else if (["[TITLE]", "[CHANNEL]", "[THUMBNAIL]"].includes(messageType)) {
             if (activeDownload) {
@@ -2577,9 +2430,9 @@ $(function () {
             dataType: "json",
             success: function(response) {
                 if (response.success) {
+                    historyLoaded = true;
                     historyItems = (response.history || []).map(normalizeHistoryItem);
                     renderHistory();
-                    saveLocalState();
                     if (!settings.quiet) {
                         addMessage(translate('message.file_list_refreshed'), 'success');
                     }
@@ -2621,7 +2474,6 @@ $(function () {
                     historyItems = [];
                     selectedHistoryUuid = null;
                     renderHistory();
-                    saveLocalState();
                     fetchHistory({ quiet: true });
                     if (hadHistory) {
                         addMessage(translate('message.history_cleared'), 'warning');
@@ -2648,7 +2500,6 @@ $(function () {
                         selectedHistoryUuid = null;
                     }
                     renderHistory();
-                    saveLocalState();
                     if (hadItem) {
                         addMessage(translate('message.history_item_deleted'), 'info');
                     }
@@ -2675,7 +2526,6 @@ $(function () {
                         selectedHistoryUuid = null;
                     }
                     renderHistory();
-                    saveLocalState();
                     if (deletedCount > 0) {
                         addMessage(translate('message.file_deleted'), 'warning');
                     }
@@ -2752,6 +2602,8 @@ $(function () {
         }
     }
 
+    // Switching tabs should not discard the quality just chosen in another tab.
+    const modeSelections = { video: 'best', audio: 'audio-mp3', subtitle: 'vtt' };
     function syncModeFromResolution() {
         const selectedValue = $('#selResolution').val();
         let mode = 'video';
@@ -2760,6 +2612,7 @@ $(function () {
         } else if (selectedValue === 'srt' || selectedValue === 'vtt') {
             mode = 'subtitle';
         }
+        modeSelections[mode] = selectedValue;
         $('.mode-tab').removeClass('active').attr('aria-pressed', 'false');
         $(`.mode-tab[data-download-mode="${mode}"]`).addClass('active').attr('aria-pressed', 'true');
         $('#subtitleLanguageContainer').prop('hidden', mode !== 'subtitle');
@@ -2767,20 +2620,48 @@ $(function () {
     }
 
     function setDownloadMode(mode) {
-        if (mode === 'audio') {
-            $('#selResolution').val('audio-mp3');
-        } else if (mode === 'subtitle') {
-            $('#selResolution').val('vtt');
-        } else if ($('#selResolution').val() === 'audio-m4a' || $('#selResolution').val() === 'audio-mp3' || $('#selResolution').val() === 'audio-opus' || $('#selResolution').val() === 'srt' || $('#selResolution').val() === 'vtt') {
-            $('#selResolution').val('best');
-        }
-
-        $('#selResolution').trigger('change');
+        $('#selResolution').val(modeSelections[mode]).trigger('change');
     }
+
+    function submitDownload(data, callbacks) {
+        return $.ajax({
+            method: 'POST',
+            url: '/youtube-dl/q',
+            data: JSON.stringify(data),
+            dataType: 'json',
+            contentType: 'application/json',
+            timeout: 30000,
+            ...callbacks
+        });
+    }
+
+    const readNaming = window.YDLNAS_FILENAME.mount(translate);
+    window.YDLNAS_LINK_LIST.mount({
+        readNaming,
+        t: translate,
+        submit: submitDownload,
+        explain: function(error) {
+            if (error.status === 401 || error.status === 403) return translate('workspace.session_expired');
+            return getAjaxErrorMessage(error, translate('links.unconfirmed'));
+        },
+        onAccepted: function(url, resolution) {
+            if ($('#url').val() === url) {
+                $('#url').val('');
+                updatePlaylistGuard();
+            }
+            if (resolution) {
+                saveDownloadProfile(resolution);
+                const profile = window.YDLNAS_DOWNLOAD_PROFILE.fromSubmission(resolution);
+                $('#selResolution').val(profile.resolution).trigger('change');
+                if (profile.subtitleLanguage) $('#selSubtitleLanguage').val(profile.subtitleLanguage);
+            }
+        },
+        onFinish: fetchStatus
+    });
 
     $(document).on("submit", "#form1", function(event){
         event.preventDefault();
-        console.log("Download form submitted");
+        if ($('#send').prop('disabled')) return;
 
         clearMessages();
 
@@ -2797,9 +2678,6 @@ $(function () {
         const playlistKind = updatePlaylistGuard();
         data.playlist_mode = $('#playlist-mode').val() || 'single';
         data.write_thumbnail = $('#write-thumbnail').is(':checked') && !/^(srt|vtt)/.test(data.resolution);
-        data.filename_style = $('#filename-style').val();
-        data.filename_title = $('#filename-title').val().trim();
-        console.log("Selected resolution:", data.resolution);
 
         if (!data.url) {
             addMessage(translate('message.enter_url'), 'warning');
@@ -2814,14 +2692,13 @@ $(function () {
             return false;
         }
 
-        $.ajax({
-            method: "POST",
-            url: "/youtube-dl/q",
-            data: JSON.stringify(data),
-            dataType: "json",
-            contentType: "application/json",
+        const naming = readNaming();
+        if (!naming) return false;
+        Object.assign(data, naming.fields);
+        $('#send').prop('disabled', true);
+        $('#send').attr('aria-busy', 'true');
+        submitDownload(data, {
             success: function(response, status) {
-                console.log("AJAX success:", response);
                 if ((response.queued || response.duplicate) && $('#url').val() === data.url) {
                     $('#url').val('');
                     updatePlaylistGuard();
@@ -2830,7 +2707,8 @@ $(function () {
                     const duplicate = response.existing || response.job || {};
                     const label = duplicate.title || duplicate.filename || formatQueueUrl(data.url);
                     fetchStatus();
-                    addMessage(translate('message.already_queued', { title: label }), 'warning');
+                    const key = response.duplicate_type === 'history' ? 'message.already_on_nas' : 'message.already_queued';
+                    addMessage(translate(key, { title: label }), 'warning');
                     return;
                 }
                 if (response.queued === true) {
@@ -2840,9 +2718,11 @@ $(function () {
                 fetchStatus();
                 addMessage(translate('message.request_submitted'), 'success');
             },
-            error: function(jqXHR, textStatus, errorThrown) {
-                console.log("AJAX error - textStatus:", textStatus);
-                console.log("AJAX error - errorThrown:", errorThrown);
+            complete: function() {
+                $('#send').prop('disabled', false);
+                $('#send').removeAttr('aria-busy');
+            },
+            error: function(jqXHR, textStatus) {
                 addMessage(getAjaxErrorMessage(jqXHR, translate('message.request_failed', { status: textStatus })), 'error');
             }
         });
@@ -2946,8 +2826,17 @@ $(function () {
         }).always(function() { button.prop('disabled', false); });
     });
 
+    // File search is local. Subtitle search can scan the NAS and stays explicit.
+    $(document).on('input compositionend', '#history-search', function(event) {
+        clearTimeout(searchTimer);
+        if (subtitleSearchUI.active() || event.originalEvent?.isComposing) return;
+        searchTimer = setTimeout(function() {
+            if (!subtitleSearchUI.active()) applyHistorySearch();
+        }, 180);
+    });
+
     $(document).on("keydown", "#history-search", function(event) {
-        if (event.key === 'Enter') {
+        if (event.key === 'Enter' && !event.originalEvent?.isComposing) {
             event.preventDefault();
             applyHistorySearch();
         }
@@ -3234,8 +3123,8 @@ $(function () {
         }
     });
 
-    window.addEventListener('pageshow', function() {
-        scheduleDashboardRefresh(100);
+    window.addEventListener('pageshow', function(event) {
+        if (event.persisted) scheduleDashboardRefresh(100);
     });
 
     const subtitleSearchUI = window.YDLNAS_LIBRARY_SEARCH.mount({
@@ -3252,8 +3141,12 @@ $(function () {
     setupBookmarklet();
     loadPreferences();
     loadCookiesStatus();
-    restoreLocalState();
     renderHistory();
     startStatusPolling();
     connectWebSocket();
+    // Some reverse proxies cannot upgrade the WebSocket. Fall back to HTTP
+    // instead of requesting a second copy of the library on every page load.
+    setTimeout(function() {
+        if (!historyLoaded && !isHistoryRestoring && !historyFetchInFlight) fetchHistory({ quiet: true });
+    }, 1500);
 });
