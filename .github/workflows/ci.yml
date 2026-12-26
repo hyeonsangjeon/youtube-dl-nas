@@ -37,9 +37,17 @@ jobs:
           python integrations/apple-shortcuts/build_shortcut.py --browser --check
           unzip -t integrations/http-shortcuts/youtube-dl-nas-http-shortcut.zip
           unzip -t integrations/http-shortcuts/youtube-dl-nas-browser.zip
+      - name: Ensure real split-stream and merge tests can run
+        run: |
+          if ! command -v ffmpeg || ! command -v ffprobe; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version
+          ffprobe -version
       - name: HTTP regression tests
         run: |
           mkdir -p .ci-test-scratch
-          TMPDIR="$PWD/.ci-test-scratch" pytest -q --basetemp="$PWD/.ci-test-scratch/pytest"
+          TMPDIR="$PWD/.ci-test-scratch" pytest -q -rs --basetemp="$PWD/.ci-test-scratch/pytest"
       - name: Docker Compose validation
         run: docker compose --env-file .env.example config --quiet

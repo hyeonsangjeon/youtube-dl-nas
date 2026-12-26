@@ -489,3 +489,33 @@ def test_trusted_device_dialog_is_localized_and_outside_download_forms(page, col
     scripts = [tag["src"].partition("?")[0].split("/")[-1] for tag in doc.select("script[src]")]
     for helper in ("device-name.js", "device-keys.js"):
         assert scripts.index(helper) < scripts.index("trusted-devices.js")
+
+
+def test_workspace_session_checks_are_lightweight_and_stop_when_hidden():
+    result = run_javascript("""
+const { pollWorkspace } = require(process.argv[1] + '/workspace.js');
+function simulate(page) {
+    const actions = [];
+    let tick;
+    const win = {
+        document: { visibilityState: 'visible' },
+        dispatchEvent: event => actions.push(event.type),
+        setInterval: (fn, ms) => { tick = fn; actions.push(ms); }
+    };
+    const state = {};
+    pollWorkspace(win, page, state, () => actions.push('refresh'));
+    tick(); tick(); tick();
+    win.document.visibilityState = 'hidden';
+    tick(); tick(); tick();
+    win.document.visibilityState = 'visible';
+    state.mutating = true;
+    tick();
+    return actions;
+}
+process.stdout.write(JSON.stringify([simulate('collections'), simulate('ai-connect')]));
+""")
+    check = "ydlnas:check-session"
+    assert result == [
+        [5000, "refresh", "refresh", "refresh", check],
+        [5000, check, check, "refresh", check],
+    ]

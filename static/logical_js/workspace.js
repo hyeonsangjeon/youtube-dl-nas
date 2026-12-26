@@ -63,6 +63,21 @@
         return { counts, total, percent: total ? Math.round(settled / total * 100) : 0 };
     }
 
+    // The workspace has no download WebSocket to notify it of a revoked session.
+    // Keep the heavy AI Connect refresh at 15 s, with session-only checks between.
+    function pollWorkspace(win, page, state, reload) {
+        let tick = 0;
+        return win.setInterval(function() {
+            if (win.document.visibilityState !== 'visible') return;
+            const due = page === 'collections' || ++tick % 3 === 0;
+            if (due && !state.loading && !state.mutating) {
+                reload();
+            } else {
+                win.dispatchEvent(new Event('ydlnas:check-session'));
+            }
+        }, 5000);
+    }
+
     function start(win) {
         const doc = win.document;
         const page = doc.body.dataset.page;
@@ -801,9 +816,7 @@
         let poll;
         function startPolling() {
             win.clearInterval(poll);
-            poll = win.setInterval(function() {
-                if (doc.visibilityState === 'visible' && !state.mutating) { refresh().catch(report); }
-            }, page === 'collections' ? 5000 : 15000);
+            poll = pollWorkspace(win, page, state, () => refresh().catch(report));
         }
         startPolling();
         doc.addEventListener('visibilitychange', function() {
@@ -818,5 +831,5 @@
         });
     }
 
-    return { canSelect, selectionForPlan, searchItems, memberStatus, progressSummary, start };
+    return { canSelect, selectionForPlan, searchItems, memberStatus, progressSummary, pollWorkspace, start };
 });

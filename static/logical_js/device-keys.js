@@ -66,12 +66,17 @@
         function checkSession() {
             clearTimeout(timer);
             timer = setTimeout(async function() {
+                const controller = new AbortController();
+                const limit = setTimeout(() => controller.abort(), 4000);
                 try {
-                    const response = await fetch('/youtube-dl/api/v1/session', {cache: 'no-store'});
+                    const response = await fetch('/youtube-dl/api/v1/session', {
+                        cache: 'no-store', signal: controller.signal
+                    });
                     if (response.ok && (await response.json()).authenticated === false) {
                         location.replace('/?next=' + encodeURIComponent(location.pathname + location.search));
                     }
-                } catch (_) { /* reconnect or check again when the tab becomes visible */ }
+                } catch (_) { /* retry on the next poll, reconnect or tab activation */ }
+                finally { clearTimeout(limit); }
             }, 600);
         }
         window.addEventListener('ydlnas:check-session', checkSession);

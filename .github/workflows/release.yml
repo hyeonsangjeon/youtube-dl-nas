@@ -39,12 +39,15 @@ jobs:
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: >-
-          gh release create "$GITHUB_REF_NAME"
-          integrations/http-shortcuts/youtube-dl-nas-http-shortcut.zip
-          integrations/http-shortcuts/youtube-dl-nas-browser.zip
-          integrations/apple-shortcuts/Download-to-NAS.shortcut
-          integrations/apple-shortcuts/Review-on-NAS.shortcut
-          --generate-notes
-          --verify-tag
-          --title "youtube-dl-nas $GITHUB_REF_NAME"
+        run: |
+          notes=(--generate-notes)
+          file=".github/releases/$GITHUB_REF_NAME.md"
+          if [[ -s "$file" ]]; then
+            notes=(--notes-file "$file")
+          fi
+          gh release create "$GITHUB_REF_NAME" \
+            integrations/http-shortcuts/youtube-dl-nas-http-shortcut.zip \
+            integrations/http-shortcuts/youtube-dl-nas-browser.zip \
+            integrations/apple-shortcuts/Download-to-NAS.shortcut \
+            integrations/apple-shortcuts/Review-on-NAS.shortcut \
+            "${notes[@]}" --verify-tag --title "youtube-dl-nas $GITHUB_REF_NAME"
