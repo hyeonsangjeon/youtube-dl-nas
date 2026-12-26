@@ -18,6 +18,7 @@
         const scope = document.getElementById('history-search-scope');
         const input = document.getElementById('history-search');
         const filePlaceholder = input.placeholder;
+        let compactSearch = false;
         let controller = null;
         let pageCursors = [null];
         let pageIndex = 0;
@@ -156,13 +157,26 @@
             } catch (_) { if (document.contains(element)) element.innerHTML = `<p role="status">${esc(t('search.failed'))}</p>`; }
         }
 
+        function updateSearchLabel() {
+            const label = scope.value === 'subtitles' ? t('search.placeholder') : filePlaceholder;
+            input.placeholder = compactSearch ? t('history.search') : label;
+            input.setAttribute('aria-label', label);
+        }
+
+        // The available space changes with the language and the filters beside it.
+        if (window.ResizeObserver) {
+            new ResizeObserver(([entry]) => {
+                compactSearch = entry.contentRect.width < 300;
+                updateSearchLabel();
+            }).observe(input);
+        }
+
         scope.addEventListener('change', function() {
             if (controller) controller.abort();
             const active = scope.value === 'subtitles';
             panel.hidden = !active;
             document.querySelector('.download-history').classList.toggle('subtitle-search-active', active);
-            input.placeholder = active ? t('search.placeholder') : filePlaceholder;
-            input.setAttribute('aria-label', input.placeholder);
+            updateSearchLabel();
             options.closeDetail();
             if (active) search();
             else options.searchFiles();

@@ -1,0 +1,227 @@
+/* Shared native media player for the library, subtitle search and collections. */
+html:has(.media-preview-dialog[open]) { overflow: hidden; }
+.media-preview-dialog {
+    --preview-inset: clamp(12px, 2vw, 20px);
+    --player-spacing: 176px;
+    font-family: var(--body-font);
+    color: var(--ink);
+    background: var(--surface);
+    box-shadow: 0 18px 70px #00191f52;
+}
+.media-preview-dialog::backdrop { background: #061d28ad; }
+.media-preview-dialog [hidden] { display: none; }
+.media-preview-dialog .media-preview-content {
+    max-height: none;
+    color: inherit;
+    background: inherit;
+    border-radius: inherit;
+    box-shadow: none;
+}
+.media-preview-dialog .media-preview-header {
+    gap: 8px;
+    align-items: center;
+    padding: 10px var(--preview-inset);
+    border-color: var(--line);
+}
+.media-preview-dialog .media-preview-header h2 {
+    display: -webkit-box;
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    color: var(--ink);
+    font-weight: 750;
+    letter-spacing: -.015em;
+}
+.media-preview-dialog :is(button, select, a):focus-visible {
+    outline: 2px solid var(--teal);
+    outline-offset: -2px;
+}
+.media-preview-dialog :is(.media-preview-close, .preview-download, .preview-transport button) {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: auto;
+    min-width: 44px;
+    height: 44px;
+    padding: 0;
+    background: transparent;
+    color: var(--ink);
+    border: none;
+    border-radius: 12px;
+    text-decoration: none;
+    transition: background-color .18s;
+}
+.media-preview-dialog .media-preview-close { font-size: 26px; line-height: 1; }
+.media-preview-dialog a.preview-download { color: var(--teal); gap: 7px; padding-inline: 10px; }
+.media-preview-dialog .preview-download span {
+    font-size: 14px;
+    font-weight: 700;
+    color: inherit;
+    text-transform: none;
+}
+.media-preview-dialog :is(button:enabled, .preview-download):hover {
+    background: var(--workspace-tint, #e3f6f0);
+}
+.media-preview-dialog .media-preview-player {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0;
+    min-height: 0;
+    background: var(--surface);
+}
+.media-preview-dialog:has(.preview-notice:not([hidden])) { --player-spacing: 244px; }
+.dashboard-page .media-preview-dialog .media-preview-player video {
+    display: block;
+    aspect-ratio: auto 16 / 9;
+    max-height: calc(100vh - 200px);
+    max-height: max(132px, 100dvh - var(--player-spacing) - var(--safe-bottom) - var(--safe-top));
+}
+
+/* The record moves only during playback. Artwork always comes from the NAS. */
+.media-preview-dialog.preview-audio { width: min(680px, calc(100% - 32px)); }
+.preview-album {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    aspect-ratio: 3;
+    background: var(--harbor-photo) right center / cover;
+}
+.preview-record {
+    display: grid;
+    place-items: center;
+    position: relative;
+    width: 24%;
+    aspect-ratio: 1;
+    margin-left: 8%;
+    border-radius: 50%;
+    box-shadow: 0 8px 14px #00172066, 0 0 0 2px #ffffff45;
+}
+.preview-record::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: repeating-radial-gradient(transparent 0 2px, #ffffff20 2px 3px),
+                repeating-conic-gradient(from 35deg, #09141d, #355363 30deg, #08141b 60deg, #09141d 180deg);
+}
+.preview-record .media-tile {
+    position: relative;
+    width: 54%;
+    border-radius: inherit;
+    background-color: #ffda83;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .preview-audio.is-playing .preview-record::before { animation: spin-record 8s linear infinite; }
+    @keyframes spin-record { to { transform: rotate(1turn); } }
+}
+.media-preview-dialog .media-preview-player audio {
+    width: calc(100% - 2 * var(--preview-inset));
+    margin: 16px auto;
+}
+.preview-controls,
+.preview-notice {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0 16px;
+    padding: 10px var(--preview-inset);
+    border-top: 1px solid var(--line);
+    font-size: 14px;
+    font-weight: 600;
+}
+.preview-transport, .preview-controls label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    margin: 0;
+}
+.preview-transport button {
+    position: relative;
+    font-size: 11px;
+    font-weight: 750;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+}
+.preview-transport button:disabled { opacity: .5; }
+.preview-transport button .harbor-icon {
+    position: absolute;
+    width: 32px;
+    height: 32px;
+    stroke-width: 1.8;
+}
+.preview-transport [data-seek="10"] svg { transform: scaleX(-1); }
+.preview-transport select {
+    min-height: 44px;
+    padding-inline: 12px 6px;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+}
+.preview-controls label {
+    color: var(--muted);
+    cursor: pointer;
+    font-weight: 600;
+    text-wrap: pretty;
+}
+.preview-controls input {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--teal);
+    cursor: inherit;
+}
+.preview-controls label:has(:checked) { color: var(--teal); }
+.preview-controls label:has(:disabled) { cursor: not-allowed; }
+.preview-notice:lang(ko) { word-break: keep-all; overflow-wrap: anywhere; }
+.preview-notice {
+    background: var(--workspace-tint, #e3f6f0);
+    color: var(--ink);
+    line-height: 1.55;
+}
+.preview-notice button {
+    min-height: 44px;
+    padding: 0 4px;
+    border: none;
+    border-radius: 8px;
+    color: var(--teal);
+    background: transparent;
+    font-weight: 750;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.preview-failed .preview-notice { gap: 16px; padding-block: 22px; }
+.preview-failed .preview-notice .preview-download {
+    padding-inline: 14px;
+    background: var(--teal);
+    color: var(--on-accent, #fff);
+}
+
+@media (max-width: 610px) {
+    .media-preview-dialog .media-preview-header { gap: 2px; }
+    .media-preview-dialog .media-preview-header h2 { font-size: 16px; }
+    .media-preview-dialog:not(.preview-failed) .preview-download span { display: none; }
+    .preview-failed .preview-notice .preview-download { width: 100%; }
+    .preview-controls { justify-content: center; padding-block: 8px; }
+    .preview-transport { gap: 16px; }
+    .preview-controls label { font-size: 13px; }
+    .preview-album { aspect-ratio: 2.55; }
+    .preview-record { width: 27%; margin-left: 6%; }
+}
+@media (max-height: 450px) {
+    .preview-album { display: none; }
+    .dashboard-page .media-preview-dialog :is(.media-preview-header, .preview-controls, .preview-notice) {
+        padding-block: 4px;
+    }
+    .media-preview-dialog { --player-spacing: 144px; }
+    .media-preview-dialog:has(.preview-notice:not([hidden])) { --player-spacing: 198px; }
+}

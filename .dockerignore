@@ -25,4 +25,6 @@ coverage/
 pic/
 docs/
 .ci-test-scratch/
+.ci-test-scratch.*/
+.pytest_cache/
 .ci-runtime-smoke/

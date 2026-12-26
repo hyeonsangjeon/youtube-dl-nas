@@ -1,0 +1,70 @@
+{
+  "version": 91,
+  "compatibilityVersion": 90,
+  "title": "youtube-dl NAS Browser Share",
+  "categories": [
+    {
+      "id": "43263b99-09de-5424-888d-577eeeee38c8",
+      "name": "NAS · Browser",
+      "layoutType": "linear_list",
+      "shortcuts": [
+        {
+          "id": "62ee7f57-def5-5254-ac96-719866ab00e4",
+          "name": "NAS address",
+          "description": "Set or change the dashboard address",
+          "iconName": "flat_color_settings",
+          "method": "GET",
+          "url": "https://example.invalid",
+          "codeOnPrepare": "function configure() {\n  const input = prompt('NAS address only, e.g. https://nas.example.com', getVariable('review_nas_url'));\n  if (input === null) abort();\n  const origin = input.trim().replace(/\\/+$/, '');\n  if (!/^https?:\\/\\/(?:[a-z0-9._-]+|\\[[0-9a-f:]+\\])(?::\\d{1,5})?$/i.test(origin)) {\n    showDialog('Enter the address with http:// or https:// and port if needed. Do not include a login or path.', 'Check NAS address');\n    abort();\n  }\n  setVariable('review_nas_url', origin);\n  return origin;\n}\nconfigure();\nshowToast('NAS address saved');\nabort();",
+          "launcherShortcut": false,
+          "timeout": 15000,
+          "followRedirects": false,
+          "acceptCookies": false,
+          "responseHandling": {
+            "uiType": "toast",
+            "failureOutput": "detailed"
+          }
+        },
+        {
+          "id": "d47fcbdc-d2fc-57f9-b71c-28a8eb18ff2e",
+          "name": "Review on NAS",
+          "description": "Open the link in your browser for review",
+          "iconName": "flat_color_download",
+          "method": "GET",
+          "url": "https://example.invalid",
+          "codeOnPrepare": "function configure() {\n  const input = prompt('NAS address only, e.g. https://nas.example.com', getVariable('review_nas_url'));\n  if (input === null) abort();\n  const origin = input.trim().replace(/\\/+$/, '');\n  if (!/^https?:\\/\\/(?:[a-z0-9._-]+|\\[[0-9a-f:]+\\])(?::\\d{1,5})?$/i.test(origin)) {\n    showDialog('Enter the address with http:// or https:// and port if needed. Do not include a login or path.', 'Check NAS address');\n    abort();\n  }\n  setVariable('review_nas_url', origin);\n  return origin;\n}\nconst base = getVariable('review_nas_url').trim() || configure();\nlet text = getVariable('review_shared_text').trim();\nif (!/https?:\\/\\//i.test(text)) {\n  text = prompt('Paste a media URL', '');\n  if (text === null) abort();\n}\nconst match = text.match(/https?:\\/\\/[^\\s<>\"]+/i);\nif (!match) {\n  showDialog('Share an HTTP or HTTPS link.', 'No link found');\n  abort();\n}\nopenUrl(base + '/youtube-dl/review#' + encodeURIComponent(match[0].split('#')[0]));\nabort();",
+          "launcherShortcut": true,
+          "timeout": 15000,
+          "followRedirects": false,
+          "acceptCookies": false,
+          "responseHandling": {
+            "uiType": "toast",
+            "failureOutput": "detailed"
+          }
+        }
+      ]
+    }
+  ],
+  "variables": [
+    {
+      "id": "17adb2ff-1bcb-5a1d-b5b9-a4f081649cd1",
+      "key": "review_nas_url",
+      "type": "constant",
+      "value": "",
+      "title": "Dashboard address",
+      "isExcludeValueFromExport": true
+    },
+    {
+      "id": "9887bb08-6a4c-5dc1-839a-eb6032616e16",
+      "key": "review_shared_text",
+      "type": "constant",
+      "value": "",
+      "title": "Shared link",
+      "isExcludeValueFromExport": true,
+      "isShareText": true,
+      "isShareTitle": true
+    }
+  ],
+  "certificatePins": [],
+  "workingDirectories": []
+}

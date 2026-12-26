@@ -10,7 +10,14 @@
         % include('static/template/banner-photo.tpl')
     </header>
 
-    <div class="connect-layout">
+    <section class="panel connect-restricted" id="connect-restricted" aria-labelledby="connect-restricted-title" hidden>
+        <div>
+            <h3 id="connect-restricted-title">{{t('connect.device_title')}}</h3>
+            <p>{{t('connect.device_details')}}</p>
+        </div>
+        <button type="button" id="connect-open-devices" class="workspace-button">{{t('devices.open')}}</button>
+    </section>
+    <div class="connect-layout" id="connect-layout">
         <div class="connect-main">
             <section class="panel" aria-labelledby="connect-new-heading">
                 <div class="workspace-section-heading">

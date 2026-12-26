@@ -42,7 +42,9 @@ jobs:
         run: >-
           gh release create "$GITHUB_REF_NAME"
           integrations/http-shortcuts/youtube-dl-nas-http-shortcut.zip
+          integrations/http-shortcuts/youtube-dl-nas-browser.zip
           integrations/apple-shortcuts/Download-to-NAS.shortcut
+          integrations/apple-shortcuts/Review-on-NAS.shortcut
           --generate-notes
           --verify-tag
           --title "youtube-dl-nas $GITHUB_REF_NAME"

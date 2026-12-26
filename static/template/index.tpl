@@ -24,13 +24,19 @@
     <link href="/youtube-dl/static/css/banner-photo.css?v={{app_version}}" rel="stylesheet">
     <link href="/youtube-dl/static/css/harbor.css?v={{app_version}}" rel="stylesheet">
     % if page == 'downloads':
+    <link href="/youtube-dl/static/css/phone-share.css?v={{app_version}}" rel="stylesheet">
     <link href="/youtube-dl/static/css/delivery.css?v={{app_version}}-transfer" rel="stylesheet">
+    <link href="/youtube-dl/static/css/link-list.css?v={{app_version}}" rel="stylesheet">
+    <link href="/youtube-dl/static/css/filename-pattern.css?v={{app_version}}" rel="stylesheet">
     % end
     <link href="/youtube-dl/static/css/theme.css?v={{app_version}}" rel="stylesheet">
     <link href="/youtube-dl/static/css/mobile.css?v={{app_version}}" rel="stylesheet">
+    <link href="/youtube-dl/static/css/media-preview.css?v={{app_version}}" rel="stylesheet">
+    <link href="/youtube-dl/static/css/trusted-devices.css?v={{app_version}}" rel="stylesheet">
 </head>
 
-<body class="dashboard-page" data-page="{{page}}" data-collection-id="{{collection_id}}">
+<body class="dashboard-page" data-page="{{page}}" data-collection-id="{{collection_id}}"
+      data-preview-scope="{{get('preview_scope', '')}}">
 <a class="skip-navigation" href="#main-content">{{t('workspace.skip_navigation')}}</a>
 
 <div class="site-wrapper">
@@ -71,10 +77,18 @@
                         % end
                         </select>
                     </form>
-                    <span class="user-chip">
-                        <svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#user"/></svg>
-                        <span>{{userNm}}</span>
-                    </span>
+                    <button type="button" id="devices-open" aria-haspopup="dialog" aria-controls="devices-dialog"
+                            title="{{t('devices.title')}}" aria-label="{{t('devices.open')}}">
+                        <svg class="harbor-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M11 16H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v1M9 16v4m-3 0h5"/>
+                            <rect x="14" y="9" width="8" height="12" rx="1.5"/>
+                            <path d="M17.6 18.1h.8"/>
+                        </svg>
+                        <span>
+                            <span class="user-chip">{{userNm}}</span>
+                            {{t('devices.open')}}
+                        </span>
+                    </button>
                     % include('static/template/theme-picker.tpl')
                     <form class="logout-form" method="POST" action="/logout">
                         <button type="submit" class="logout-btn" title="{{t('dashboard.logout')}}" aria-label="{{t('dashboard.logout')}}">
@@ -101,28 +115,40 @@
                                     </div>
                                 </div>
                                 <div class="composer-grid">
-                                    <label class="form-field url-field">
-                                        <span class="sr-only">{{t('composer.url')}}</span><svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#link"/></svg>
-                                        <input name="url" id="url" type="url" class="form-control admin-control" placeholder="{{t('composer.url')}}" required inputmode="url" autocapitalize="none" spellcheck="false">
-                                    </label>
+                                    <div class="form-field url-field">
+                                        <label for="url" class="sr-only">{{t('composer.url')}}</label>
+                                        <svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#link"/></svg>
+                                        <input name="url" id="url" type="url" class="form-control admin-control" placeholder="{{t('composer.url')}}" required inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false">
+                                        <button type="button" id="open-link-list" aria-controls="link-list" aria-haspopup="dialog"
+                                                aria-label="{{t('links.heading')}}" title="{{t('links.heading')}}" hidden>
+                                            <svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#layers"/></svg>
+                                            <span>{{t('links.open')}}</span>
+                                        </button>
+                                    </div>
                                     <label class="form-field quality-field">
                                         <span class="sr-only">{{t('composer.quality')}}</span>
                                         <select title="{{t('composer.resolution_title')}}" id="selResolution" class="form-control admin-control">
-                                        <option>best</option>
-                                        <option value="compatible-mp4">{{t('composer.compatible_mp4')}}</option>
-                                        <option>2160p</option>
-                                        <option>1440p</option>
-                                        <option>1080p</option>
-                                        <option>720p</option>
-                                        <option>480p</option>
-                                        <option>360p</option>
-                                        <option>240p</option>
-                                        <option>144p</option>
-                                        <option>audio-m4a</option>
-                                        <option>audio-mp3</option>
-                                        <option>audio-opus</option>
-                                        <option>srt</option>
-                                        <option>vtt</option>
+                                            <optgroup label="{{t('composer.video')}}">
+                                                <option value="best">{{t('composer.best')}}</option>
+                                                <option value="compatible-mp4" title="{{t('composer.compatible_mp4')}}">{{t('composer.compatible_mp4_short')}}</option>
+                                                <option>2160p</option>
+                                                <option>1440p</option>
+                                                <option>1080p</option>
+                                                <option>720p</option>
+                                                <option>480p</option>
+                                                <option>360p</option>
+                                                <option>240p</option>
+                                                <option>144p</option>
+                                            </optgroup>
+                                            <optgroup label="{{t('composer.audio')}}">
+                                                <option value="audio-m4a">M4A</option>
+                                                <option value="audio-mp3">MP3</option>
+                                                <option value="audio-opus">Opus</option>
+                                            </optgroup>
+                                            <optgroup label="{{t('composer.subtitle')}}">
+                                                <option value="srt">SRT</option>
+                                                <option value="vtt">VTT</option>
+                                            </optgroup>
                                         </select>
                                     </label>
                                     <label class="form-field subtitle-field" id="subtitleLanguageContainer" hidden>
@@ -301,19 +327,7 @@
                                     <span id="playlist-guard-badge" class="options-alert" hidden>{{t('composer.playlist_detected')}}</span>
                                 </summary>
                                 <div class="composer-options-grid">
-                                    <label class="form-field" for="filename-style">
-                                        <span>{{t('composer.filename_style')}}</span>
-                                        <select id="filename-style" class="form-control admin-control">
-                                            <option value="default">{{t('composer.filename_default')}}</option>
-                                            <option value="channel-title">{{t('composer.filename_channel')}}</option>
-                                            <option value="date-title">{{t('composer.filename_date')}}</option>
-                                        </select>
-                                    </label>
-                                    <label class="form-field" for="filename-title">
-                                        <span>{{t('composer.filename_title')}}</span>
-                                        <input id="filename-title" type="text" maxlength="80" class="form-control admin-control" autocomplete="off" placeholder="{{t('composer.filename_original')}}">
-                                        <small>{{t('composer.filename_hint')}}</small>
-                                    </label>
+                                    % include('static/template/filename-pattern.tpl')
                                     <label id="playlist-scope-field" class="form-field" hidden>
                                         <span>{{t('composer.playlist_scope')}}</span>
                                         <select id="playlist-mode" class="form-control admin-control">
@@ -353,6 +367,7 @@
                                         </a>
                                         <small>{{t('composer.bookmarklet_hint')}}</small>
                                     </div>
+                                    % include('static/template/phone-share.tpl')
                                     <div id="cookies-management" class="cookies-management" data-state="loading">
                                         <div class="cookies-management-copy">
                                             <strong>{{t('composer.cookies_heading')}}</strong>
@@ -375,7 +390,7 @@
                                 </div>
                             </details>
                         </form>
-
+                        % include('static/template/link-list.tpl')
                     </section>
 
                     % include('static/template/delivery-colors.tpl')
@@ -394,10 +409,24 @@
                                 <p id="activity-summary">{{t('activity.no_active')}}</p>
                             </div>
                             <span id="queue-count" class="metric-pill">{{t('activity.queue_count', count=0)}}</span>
-                            <div class="activity-metrics">
-                                <svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#drive"/></svg>
+                            <button type="button" class="activity-metrics" id="storage-toggle" aria-expanded="false" aria-controls="storage-details">
+                                <span class="sr-only">{{t('storage.heading')}}</span>
+                                <svg class="storage-ring" viewBox="0 0 30 30" aria-hidden="true">
+                                    <circle cx="15" cy="15" r="13" />
+                                    <circle cx="15" cy="15" r="13" pathLength="100" transform="rotate(-90 15 15)" id="storage-arc" stroke-dasharray="0 100" />
+                                    <use href="/youtube-dl/static/images/icons.svg#drive" x="7" y="7" width="16" height="16" />
+                                </svg>
                                 <span id="storage-status" class="metric-pill storage-pill" hidden></span>
+                                <svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#down"/></svg>
+                            </button>
+                        </div>
+                        <div id="storage-details" hidden>
+                            <div class="storage-caption">
+                                <strong>{{t('storage.heading')}}</strong>
+                                <span id="storage-usage"></span>
                             </div>
+                            <div class="storage-track" aria-hidden="true"><span></span></div>
+                            <p id="storage-hint"></p>
                         </div>
                         <div class="activity-content">
                             <div class="activity-thumbnail">
@@ -455,7 +484,7 @@
                         <div class="history-header">
                             <div>
                                 <h2 class="history-title"><span class="media-tile" aria-hidden="true"></span>{{t('history.heading')}}</h2>
-                                <p id="history-result-count" class="history-subtitle">{{t('history.download_count', count=0)}}</p>
+                                <p id="history-result-count" class="history-subtitle" role="status">{{t('history.download_count', count=0)}}</p>
                             </div>
                             <div class="history-actions">
                                 <button id="history-insights-toggle" type="button" class="history-insights-toggle"
@@ -484,7 +513,7 @@
                                     <option value="files">{{t('search.files')}}</option>
                                     <option value="subtitles">{{t('search.subtitles')}}</option>
                                 </select>
-                                <input id="history-search" class="form-control input-sm history-search" type="search" aria-label="{{t('history.search_placeholder')}}" placeholder="{{t('history.search_placeholder')}}">
+                                <input id="history-search" class="form-control input-sm history-search" type="search" autocomplete="off" enterkeyhint="search" aria-label="{{t('history.search_placeholder')}}" placeholder="{{t('history.search_placeholder')}}">
                                 <button id="history-search-button" class="btn btn-default btn-sm history-search-button" type="button" title="{{t('history.search')}}" aria-label="{{t('history.search')}}">
                                     <svg class="harbor-icon" aria-hidden="true"><use href="/youtube-dl/static/images/icons.svg#search"/></svg>
                                 </button>
@@ -594,6 +623,7 @@
     </div>
 </div>
 
+% include('static/template/trusted-devices.tpl')
 <script src="/youtube-dl/static/js/jquery-3.7.1.min.js"></script>
 <script src="/youtube-dl/static/js/bootstrap-3.4.1.min.js"></script>
 <script>
@@ -601,10 +631,16 @@
     window.YDLNAS_I18N = {{!translations_json}};
     window.YDLNAS_SHARED_URL = {{!shared_url_json}};
 </script>
+<script src="/youtube-dl/static/logical_js/device-keys.js?v={{app_version}}"></script>
+<script src="/youtube-dl/static/logical_js/device-name.js?v={{app_version}}"></script>
+<script src="/youtube-dl/static/logical_js/trusted-devices.js?v={{app_version}}"></script>
 <script src="/youtube-dl/static/logical_js/banner-photo.js?v={{app_version}}"></script>
 <script src="/youtube-dl/static/logical_js/media-ui.js?v={{app_version}}-transfer"></script>
 % if page == 'downloads':
 <script src="/youtube-dl/static/logical_js/download-profile.js?v={{app_version}}"></script>
+<script src="/youtube-dl/static/logical_js/filename-pattern.js?v={{app_version}}"></script>
+<script src="/youtube-dl/static/logical_js/link-list.js?v={{app_version}}"></script>
+<script src="/youtube-dl/static/logical_js/phone-share.js?v={{app_version}}"></script>
 <script src="/youtube-dl/static/logical_js/bookmarklet.js?v={{app_version}}"></script>
 <script src="/youtube-dl/static/logical_js/history-insights.js?v={{app_version}}"></script>
 <script src="/youtube-dl/static/logical_js/library-search.js?v={{app_version}}"></script>

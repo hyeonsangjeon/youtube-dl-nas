@@ -145,6 +145,7 @@
                     signal: controller.signal
                 });
                 if (response.status === 401) {
+                    win.dispatchEvent(new Event('ydlnas:check-session'));
                     throw new Error(t('workspace.session_expired'));
                 }
                 if (!response.headers.get('content-type')?.includes('application/json')) {
@@ -385,7 +386,17 @@
                     ${connection.revoked_at ? `<span class="status-tag status-canceled">${escape(t('connect.revoked'))}</span>` :
                         `<button type="button" class="workspace-button workspace-danger" data-revoke="${escape(connection.id)}" aria-label="${escape(t('connect.revoke_named', { name: connection.name }))}">${escape(t('connect.revoke'))}</button>`}
                 </article>`;
-            }).join('') : emptyMarkup(t('connect.no_connections'), t('connect.no_connections_hint')));
+            }).join('') : emptyMarkup(t('connect.no_connections'), state.devicesOnly ? '' : t('connect.no_connections_hint')));
+        }
+        function renderDeviceMode(enabled) {
+            state.devicesOnly = enabled;
+            hidden('connect-restricted', !enabled);
+            byId('connect-layout').classList.toggle('devices-only', enabled);
+            if (enabled) {
+                clearSecret();
+                text('mcp-service-status', t('connect.paused'));
+                byId('mcp-service-status').className = 'connection-chip status-pending';
+            }
         }
         async function refreshMcpHealth() {
             const controller = new AbortController();
@@ -395,9 +406,11 @@
                     credentials: 'omit', cache: 'no-store', signal: controller.signal
                 });
                 if (!result.ok || (await result.json()).status !== 'ok') { throw new Error('mcp_unavailable'); }
+                if (state.devicesOnly) return;
                 text('mcp-service-status', t('connect.ready'));
                 byId('mcp-service-status').className = 'connection-chip status-completed';
             } catch (error) {
+                if (state.devicesOnly) return;
                 text('mcp-service-status', t('connect.unavailable'));
                 byId('mcp-service-status').className = 'connection-chip status-failed';
             } finally {
@@ -423,6 +436,7 @@
                 } else {
                     const result = await request('/connections');
                     state.connections = result.connections;
+                    renderDeviceMode(Boolean(result.devices_only));
                     renderConnections();
                     const collections = await request('/collections');
                     const selectedCollection = byId('connection-collection').value;
@@ -431,7 +445,7 @@
                     }).join('');
                     byId('connection-collection').value = selectedCollection;
                     hidden('connections-loading', true);
-                    await refreshMcpHealth();
+                    if (!state.devicesOnly) await refreshMcpHealth();
                 }
                 state.initialized = true;
                 text('connection-status', t('connection.online'));
@@ -725,6 +739,12 @@
                 text('connect-access-summary', t(searchOnly ? 'connect.search_only' : 'connect.access_hint'));
             }
             renderAccess();
+            on('connect-open-devices', 'click', () => byId('devices-open').click());
+            win.addEventListener('ydlnas:device-mode', function(event) {
+                renderDeviceMode(event.detail.enabled);
+                renderConnections();
+                if (!state.devicesOnly) refreshMcpHealth();
+            });
             on('connection-access', 'change', renderAccess);
             on('connection-form', 'submit', function(event) {
                 event.preventDefault();

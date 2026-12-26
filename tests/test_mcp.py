@@ -105,7 +105,7 @@ async def sdk_session(client, url=URL):
         async with streamable_http_client(url, http_client=client) as (reader, writer, session_id):
             async with ClientSession(reader, writer, read_timeout_seconds=timedelta(seconds=4)) as session:
                 initialized = await session.initialize()
-                assert initialized.serverInfo.version == os.environ.get("APP_VERSION", "26.1224")
+                assert initialized.serverInfo.version == os.environ.get("APP_VERSION", "26.1227")
                 assert session_id() is None
                 yield session
 
@@ -630,3 +630,14 @@ async def test_real_web_api_issues_revokes_hashed_tokens_and_preserves_env_compa
         except subprocess.TimeoutExpired:
             process.kill()
             process.communicate(timeout=3)
+
+
+@pytest.mark.anyio
+async def test_enqueue_allows_a_naming_pattern_without_forwarding_cli_flags():
+    backend = FakeBackend()
+    body = {"url": "https://example.com/watch", "resolution": "best", "filename_template": "%(channel)s - %(title)s"}
+    async with asgi_client(backend, HEADERS) as client, sdk_session(client) as session:
+        assert not (await session.call_tool("enqueue_download", body)).isError
+        assert (await session.call_tool("enqueue_download", {**body, "filename_template": "folder/clip"})).isError
+        assert (await session.call_tool("enqueue_download", {**body, "yt_dlp_args": ["-r", "1M"]})).isError
+    assert [json.loads(write.content) for write in backend.writes()] == [body]

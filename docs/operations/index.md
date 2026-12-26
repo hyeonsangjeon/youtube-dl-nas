@@ -64,21 +64,56 @@ upgrade timing, replace `latest` in `compose.yaml` with a tag from the
 [release page](https://github.com/hyeonsangjeon/youtube-dl-nas/releases) and
 run the same pull and up commands. Keep both persistent mounts unchanged.
 
-### Upgrading To 26.1224
+### Upgrading to 26.1227
 
-From 26.1221, keep both mounts, your environment and your sharing shortcuts.
-No data migration is needed. Let active downloads finish before replacing the
-container.
+From 26.1224 keep both mounts, your environment and your sharing shortcuts.
+Let active jobs finish before replacing the container. The image bundles
+the browser key verification library. You need no new service, port or data
+migration.
 
-After recreating the container, check `/health` for version `26.1224`, sign in
-and confirm your library count. Start a download and check the
-[activity panel](../dashboard/#download-progress). If an installed app still
-shows the old layout, close all its windows and reopen it. Clearing site data
-also removes your saved photo.
+Check `/health` for version `26.1227`, sign in and check your library count.
+Try a download and watch the [activity panel](../dashboard/#download-progress).
+If an installed app still shows the old layout, close all its windows and
+reopen it. Clearing site data also removes the banner photo and browser
+registration credentials.
 
-If health or stored state fails validation, stop the new container and recreate
-the previous pinned image with the same mounts and settings. Keep a pre-upgrade
-state backup; do not delete volumes as a troubleshooting step.
+Password sign-in remains the default. Only turn on
+[trusted devices](../dashboard/#trusted-devices) after you have checked how
+your shortcuts and automation connect. It pauses direct REST submissions,
+API tokens and MCP. To keep sharing from your phone, install
+[Review on NAS](../mobile/) and register the browser it opens. For browser
+keys use HTTPS and keep the same hostname, scheme and port. On a plain HTTP
+LAN address the app can only recognize a cookie.
+
+### Trusted device recovery
+
+If one browser is still registered, open **Devices** there. Remove a lost
+registration and issue a new code. If you lose access to every registered
+browser, a Docker administrator on the NAS can reset registrations.
+
+```shell
+docker exec youtube-dl-nas python trusted_devices.py reset
+```
+
+Replace the container name if yours differs. This clears registrations and
+invitations, invalidates sessions and restores password sign-in. It keeps the
+account, files, queue and history. Existing API tokens and MCP connections
+also become usable again. Revoke unwanted connections and replace any
+exposed credentials. Then sign in and register your browsers again.
+
+If an invalid device policy prevents startup, stop the service and run the
+same command in a temporary container with the same metadata mount.
+
+```shell
+docker compose stop youtube-dl-nas
+docker compose run --rm --no-deps --entrypoint python youtube-dl-nas trusted_devices.py reset
+docker compose up -d youtube-dl-nas
+```
+
+If the state file itself is unreadable, restore a known good backup and
+check mount permissions. Keep the volumes. **Older versions do not enforce
+trusted devices.** Restrict access before rolling back, then recreate the
+previous pinned image with its matching state backup.
 
 ## Troubleshooting Checklist
 

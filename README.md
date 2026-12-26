@@ -27,10 +27,12 @@ Run a private `yt-dlp` queue in one Docker container. Start a download, close
 your browser, and come back to watch the file or search its subtitles. The
 queue, history, and files stay on your server.
 
-**[26.1224 · December 24, 2026](CHANGELOG.md#261224---2026-12-24)** fixes
-downloads that appeared stuck at 5%. Follow Popo as the dashboard shows
-bytes received, speed, time remaining and when the files are merging.
-Keep your existing media and metadata mounts when upgrading.
+**[26.1227 · December 27, 2026](CHANGELOG.md#261227---2026-12-27)** adds
+[trusted browsers](https://hyeonsangjeon.github.io/youtube-dl-nas/dashboard/#trusted-devices),
+[phone sharing without a saved password](https://hyeonsangjeon.github.io/youtube-dl-nas/mobile/)
+and [custom filenames](https://hyeonsangjeon.github.io/youtube-dl-nas/api/).
+Paste up to 20 links at once and pick up playback where you left off.
+Your existing sign-in and shortcuts keep working by default.
 
 <p align="center">
   <img src="pic/popo-queue.gif" width="480" alt="Popo walks toward the lighthouse during a transfer and waves after the file is saved">
@@ -40,7 +42,7 @@ Keep your existing media and metadata mounts when upgrading.
 
 <p align="center">
   <a href="pic/harbor-desktop.webp"><img src="pic/harbor-desktop.webp" width="72%" alt="Daytime desktop dashboard with a download form and searchable media library"></a>
-  <a href="pic/harbor-mobile-night.webp"><img src="pic/harbor-mobile-night.webp" width="25%" alt="Nighttime mobile dashboard with thumb-friendly tabs"></a>
+  <a href="pic/harbor-mobile-night.webp"><img src="pic/harbor-mobile-night.webp" width="23.3%" alt="Nighttime mobile dashboard with thumb-friendly tabs"></a>
 </p>
 
 [Desktop at night](pic/harbor-desktop-night.webp) · [Mobile by day](pic/harbor-mobile.webp) · [Change the banner](https://hyeonsangjeon.github.io/youtube-dl-nas/dashboard/#change-the-banner)
@@ -58,6 +60,9 @@ The screenshots and animation show the dashboard with sample files and simulated
 | Organize researched URLs and connect an AI client | [MCP Collections guide](docs/mcp/) |
 | Find a phrase in saved subtitles | [Content search](#local-content-search) · [한국어 사용법](https://hyeonsangjeon.github.io/youtube-dl-nas/dashboard/ko.html) |
 | Review the newest changes | [Latest release](https://github.com/hyeonsangjeon/youtube-dl-nas/releases/latest) |
+| Limit sign-in to registered browsers | [Trusted devices](https://hyeonsangjeon.github.io/youtube-dl-nas/dashboard/#trusted-devices) |
+| Customize file naming or transfer options | [Download API guide](https://hyeonsangjeon.github.io/youtube-dl-nas/api/) |
+| Report a security concern | [Private reporting instructions](SECURITY.md) |
 | Report a reproducible problem | [Issue form](https://github.com/hyeonsangjeon/youtube-dl-nas/issues/new/choose) |
 
 ## Highlights
@@ -92,6 +97,27 @@ The screenshots and animation show the dashboard with sample files and simulated
 The web app supports English, Korean (`ko-KR`), Simplified Chinese (`zh-CN`), and Polish (`pl-PL`). It uses the first supported browser language on a new device, falls back to English, and remembers an explicit selection for one year. The language selector is available before sign-in and from the authenticated dashboard.
 
 ## Dashboard Workflow
+
+Open **Multiple** beside the URL field to review up to 20 direct links.
+Choose the rows to send, check the result for each one and retry any that
+failed. In the player, you can skip ten seconds, adjust speed or enable
+resume on this browser. [See the dashboard guide](https://hyeonsangjeon.github.io/youtube-dl-nas/dashboard/).
+
+### Limit sign-in to trusted browsers
+
+Open **Devices → Limit sign-in to trusted devices** to register this browser.
+You keep using your ID and password. To add a phone, issue a one-time code
+from a registered browser. It lasts 10 minutes. You can register up to 20
+browser profiles and remove a lost phone from another browser.
+
+Use HTTPS for browser keys. A plain HTTP LAN address relies on a cookie
+alone. Each profile is registered separately, even on the same phone.
+Enabling the restriction ends other sessions and pauses direct REST
+shortcuts, API tokens and MCP. Use **Review on NAS** for phone sharing.
+[Recovery and upgrade instructions](https://hyeonsangjeon.github.io/youtube-dl-nas/operations/#trusted-device-recovery)
+cover a lost browser or a cleared profile.
+
+### Queue a single link
 
 1. Paste a URL, choose Video, Audio, or Subtitle mode, then submit it to the queue. Playlist and channel URLs open a scope selector before bulk work can start.
 2. Watch Current Activity check the source and count down to an automatic start. Use the remove control during this three-second Smart Preflight window to undo the request without adding a history row.
@@ -344,6 +370,17 @@ Signed-in administrators can open dashboard **Options** to upload, replace, or r
 
 ## Mobile Sharing
 
+**Review on NAS** opens the shared URL in your default browser. Confirm the
+download there. In **Options → Share through your browser** choose Android
+or iPhone and follow the setup steps. The shortcut stores the NAS address
+only. This works with either login mode, including on a registered phone.
+
+[Android setup](https://hyeonsangjeon.github.io/youtube-dl-nas/mobile/#android) ·
+[iPhone and iPad setup](https://hyeonsangjeon.github.io/youtube-dl-nas/mobile/#iphone-and-ipad) ·
+[한국어 설정 가이드](https://hyeonsangjeon.github.io/youtube-dl-nas/mobile/ko.html)
+
+### Automatic sharing with password sign-in
+
 <a href="https://hyeonsangjeon.github.io/youtube-dl-nas/mobile/#demo">
   <img src="docs/mobile/assets/android-share-demo-poster.jpg" alt="Watch a real Galaxy Z Flip share a YouTube link to the NAS, then play the saved file" width="280">
 </a>
@@ -405,6 +442,10 @@ docker exec <container> python /usr/src/app/webhooks.py --test
 
 ## REST API
 
+Direct API access is available in the default password mode. Enabling
+**Trusted devices only** suspends requests that use an ID and password or
+a bearer token. Existing integrations resume when you switch back.
+
 ### Queue a Download
 
 ```shell
@@ -460,7 +501,26 @@ not a path or yt-dlp template. Omit both to preserve the existing behavior.
 MCP `enqueue_download` accepts the same fields. They do not rename or replace an
 existing matching file. Naming for bulk collection previews remains unchanged.
 
-Supported `resolution` examples:
+### Customize a filename
+
+For a per-job pattern, use `filename_template` or the `-o` alias in
+`yt_dlp_args`. This authenticated JSON body works on both download endpoints.
+
+```json
+{
+  "url": "https://example.org/lesson.mp4",
+  "resolution": "best",
+  "yt_dlp_args": ["-o", "%(upload_date)s - %(channel)s - %(title)s.%(ext)s", "--limit-rate", "4M"]
+}
+```
+
+The NAS appends the source and ID before the extension. Paths and unrestricted
+command lines are rejected. Read `download_options` in the authenticated
+`GET /youtube-dl/api/v1/capabilities` response or see the
+[option list and examples](https://hyeonsangjeon.github.io/youtube-dl-nas/api/).
+MCP supports `filename_template` for single downloads.
+
+### Resolution examples
 
 - `best`
 - `compatible-mp4` for H.264 video plus AAC audio in an MP4 container

@@ -400,22 +400,54 @@ def build_workflow():
     }
 
 
+def browser_workflow():
+    """Open a single share in the default browser without storing account secrets."""
+    workflow = build_workflow()
+    workflow["WFWorkflowImportQuestions"] = [{
+        "ActionIndex": 1, "Category": "Parameter", "ParameterKey": "WFTextActionText",
+        "DefaultValue": "https://NAS_ADDRESS",
+        "Text": "NAS address from Options → Share through your browser, without a trailing slash (example https://nas.example.com)",
+    }]
+    workflow["WFWorkflowActions"] = [
+        action("is.workflow.actions.comment",
+               WFCommentActionText="Review a link on your own NAS. Use the browser registered for this NAS. The shortcut needs only the review address."),
+        text_action("review-address", "https://NAS_ADDRESS"),
+        conditional_start("review-input-present", extension_input()),
+        set_variable("Link", extension_input()),
+        conditional_marker("review-input-present", 1),
+        action("is.workflow.actions.ask", UUID=stable_uuid("review-manual"),
+               WFAskActionDefaultAnswerURL="", WFAskActionPrompt="Paste a media URL", WFInputType="URL"),
+        set_variable("Link", output("review-manual", "Provided Input")),
+        conditional_marker("review-input-present", 2, name="review-input-end"),
+        text_action("review-input", text_token(variable("Link"))),
+        action("is.workflow.actions.urlencode", UUID=stable_uuid("review-encoded"),
+               WFEncodeMode="Encode", WFInput=attachment(output("review-input"))),
+        text_action("review-target", text_token(output("review-address"), "/youtube-dl/review#",
+                                                output("review-encoded", "URL Encoded Text"))),
+        action("is.workflow.actions.openurl", WFInput=attachment(output("review-target"))),
+    ]
+    return workflow
+
+
 def source_bytes():
     return plistlib.dumps(build_workflow(), fmt=plistlib.FMT_XML, sort_keys=False)
 
 
-def write_source(check=False):
-    rendered = source_bytes()
+def write_source(check=False, browser=False):
+    path = SOURCE_PATH.with_name("Review-on-NAS.plist") if browser else SOURCE_PATH
+    rendered = plistlib.dumps(browser_workflow(), fmt=plistlib.FMT_XML, sort_keys=False) if browser else source_bytes()
     if check:
-        if not SOURCE_PATH.exists() or SOURCE_PATH.read_bytes() != rendered:
-            raise SystemExit("Download-to-NAS.plist is out of date; run build_shortcut.py")
+        if not path.exists() or path.read_bytes() != rendered:
+            raise SystemExit(f"{path.name} is out of date; run build_shortcut.py with the matching options")
         return
-    SOURCE_PATH.write_bytes(rendered)
+    path.write_bytes(rendered)
 
 
-def sign_shortcut():
+def sign_shortcut(browser=False):
+    workflow = browser_workflow() if browser else build_workflow()
+    target = SIGNED_PATH.with_name("Review-on-NAS.shortcut") if browser else SIGNED_PATH
     with tempfile.NamedTemporaryFile(suffix=".wflow") as unsigned:
-        unsigned.write(plistlib.dumps(build_workflow(), fmt=plistlib.FMT_BINARY, sort_keys=False))
+        unsigned.write(plistlib.dumps(workflow, fmt=plistlib.FMT_BINARY, sort_keys=False))
         unsigned.flush()
         subprocess.run(
             [
@@ -426,22 +458,24 @@ def sign_shortcut():
                 "--input",
                 unsigned.name,
                 "--output",
-                str(SIGNED_PATH),
+                str(target),
             ],
             check=True,
         )
+    target.chmod(0o644)
     DOCS_PATH.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(SIGNED_PATH, DOCS_PATH)
+    shutil.copy2(target, DOCS_PATH.with_name(target.name))
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true", help="verify the committed plist")
     parser.add_argument("--sign", action="store_true", help="sign and copy installable artifacts on macOS")
+    parser.add_argument("--browser", action="store_true", help="build the browser review shortcut instead")
     args = parser.parse_args()
-    write_source(check=args.check)
+    write_source(check=args.check, browser=args.browser)
     if args.sign:
-        sign_shortcut()
+        sign_shortcut(browser=args.browser)
 
 
 if __name__ == "__main__":
